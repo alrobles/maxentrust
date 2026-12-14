@@ -20,7 +20,7 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/alrobles/maxentrust/blob/main/inst/CITATION)
+[`inst/CITATION`](https://github.com/alrobles/maxentrust/blob/v0.3.0/inst/CITATION)
 
 Robles Fernandez A (2026). *maxentrust: Maximum Entropy Species
 Distribution Modeling ('Rust' Implementation)*. R package version 0.3.0,
