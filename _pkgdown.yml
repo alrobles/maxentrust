@@ -1,0 +1,266 @@
+url: https://alrobles.github.io/maxentrust/
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left:  [intro, reference, articles, news]
+    right: [search, github]
+
+articles:
+  - title: Workflows
+    navbar: ~
+    contents:
+      - species-distribution-example
+
+reference:
+  - title: Pure-Rust GDAL-Free Spatial Engine (terrio)
+    desc: >
+      Native multi-layer raster stack (`MaxentRaster`) supporting GeoTIFF, COG,
+      BIL/ENVI, VRT, and ESRI ASCII streaming, cropping, polygon accessible-area
+      (`M`) masking, COG overview previews, CRS warping, cell extraction, and
+      out-of-core spatial projection without GDAL or PROJ.
+    contents:
+      - maxentrust_backend_info
+      - maxent_rast
+      - maxent_rast_info
+      - maxent_rast_values
+      - maxent_rast_extract
+      - maxent_rast_cells
+      - maxent_rast_crop
+      - maxent_rast_mask
+      - maxent_rast_preview
+      - maxent_rast_warp
+      - maxent_write_rast
+      - maxent_project_rast
+
+  - title: Warm-Started Regularization Paths & Nested Spatial CV
+    desc: >
+      CRAN-safe scoped `rayon` parallel engine for warm-started descending
+      beta-multiplier regularization paths, deterministic spatial-block fold
+      partitioning, spatial cross-validation, and leakage-free nested
+      `ENMeval`-scale hyperparameter selection ranked by held-out IPP
+      log-likelihood.
+    contents:
+      - maxent_enmeval
+      - maxent_spatial_cv
+      - maxent_spatial_blocks
+      - maxent_regularization_path
+
+  - title: End-to-End Workflows, Resampling & Reports
+    desc: >
+      High-level model pipelines, k-fold cross-validation, replicate ensembles,
+      jackknife variable tests, color palettes, plots, and Java-Maxent-compatible
+      `.lambdas`, CSV, PNG, and console summary outputs.
+    contents:
+      - maxent_run
+      - maxent_cross_validate
+      - maxent_replicate
+      - maxent_jackknife
+      - maxent_color_ramp
+      - maxent_plot_response_curves
+      - maxent_plot_variable_importance
+      - maxent_write_prediction_png
+      - maxent_write_omission_csv
+      - maxent_write_sample_predictions
+      - maxent_append_results_csv
+      - maxent_print_results
+
+  - title: Model Training, FeaturedSpace & Lambdas I/O
+    desc: >
+      High-level and low-level `FeaturedSpace` constructors (in-memory,
+      streaming raster, and callback providers), sequential coordinate-descent
+      fitting, predictions, and `.lambdas` persistence.
+    contents:
+      - maxent_featured_space
+      - maxent_featured_space_create
+      - maxent_featured_space_from_rast
+      - maxent_featured_space_from_callback
+      - maxent_featured_space_info
+      - maxent_space_info
+      - maxent_set_sample_expectations
+      - maxent_cos_lat_weights
+      - maxent_set_prior_offsets
+      - maxent_fit
+      - maxent_sequential_fit
+      - maxent_train
+      - maxent_train_terra
+      - maxent_predict_model
+      - maxent_predict
+      - maxent_model_loss
+      - maxent_get_loss
+      - maxent_model_entropy
+      - maxent_get_entropy
+      - maxent_model_weights
+      - maxent_get_weights
+      - maxent_save_lambdas
+      - maxent_write_lambdas
+      - maxent_load_lambdas
+      - maxent_read_lambdas
+      - maxent_extract_lambdas
+      - maxent_serialize_model
+      - maxent_unserialize_model
+      - maxent_raster_sample_indices
+      - maxent_extract_occurrence_env_terra
+
+  - title: Basis Features & Feature Generation
+    desc: >
+      Linear, quadratic, product, threshold, forward/reverse hinge, and binary
+      categorical basis feature constructors and automatic feature generation.
+    contents:
+      - maxent_generate_features
+      - generate_features
+      - maxent_linear_feature
+      - create_linear_feature
+      - maxent_quadratic_feature
+      - create_quadratic_feature
+      - maxent_product_feature
+      - create_product_feature
+      - maxent_threshold_feature
+      - create_threshold_feature
+      - maxent_hinge_feature
+      - create_hinge_feature
+      - maxent_binary_feature
+      - create_binary_feature
+      - maxent_feature_eval
+      - feature_eval
+      - maxent_feature_info
+      - feature_get_info
+
+  - title: Spatial Projection, Clamping & MESS Novelty
+    desc: >
+      Spatial grid projection in Java Maxent `raw`, `logistic`, and `cloglog`
+      scales, point extraction, environmental clamping, and Multivariate
+      Environmental Similarity Surfaces (MESS / MoD).
+    contents:
+      - maxent_project_cloglog
+      - maxent_project_logistic
+      - maxent_project_raw
+      - project_cloglog
+      - project_logistic
+      - project_raw
+      - project_cloglog_deprecated
+      - project_logistic_deprecated
+      - project_raw_deprecated
+      - maxent_extract_predictions_cloglog
+      - maxent_extract_predictions_logistic
+      - maxent_extract_predictions_raw
+      - extract_predictions_raw
+      - extract_predictions_deprecated
+      - maxent_clamp
+      - clamp_grids
+      - maxent_variable_ranges
+      - compute_variable_ranges
+      - maxent_mess
+      - compute_mess
+      - maxent_mess_range
+      - compute_mess_range
+
+  - title: Model Evaluation & Diagnostics
+    desc: >
+      Held-out inhomogeneous Poisson process (IPP) occurrence-event
+      log-likelihood, bootstrap partial ROC (pROC), threshold-optimized True
+      Skill Statistic (TSS), ROC AUC, maximum Cohen's Kappa, correlation,
+      log-loss, squared error, misclassification rate, variable importance, and
+      marginal response curves.
+    contents:
+      - maxent_ipp_loglik
+      - maxent_partial_roc
+      - maxent_tss
+      - maxent_evaluate
+      - eval_model
+      - maxent_auc
+      - eval_auc
+      - maxent_correlation
+      - eval_correlation
+      - maxent_logloss
+      - eval_logloss
+      - maxent_square_error
+      - eval_square_error
+      - maxent_misclassification
+      - eval_misclassification
+      - maxent_percent_contribution
+      - compute_percent_contribution
+      - maxent_permutation_importance
+      - compute_permutation_importance
+      - maxent_response_curve
+      - compute_response_curve
+      - compute_response_curve_deprecated
+      - maxent_response_curve_fixed
+      - compute_response_curve_fixed
+      - compute_response_curve_fixed_deprecated
+
+  - title: Spatial Grids, Occurrences, Samples, Layers & CSV I/O
+    desc: >
+      `GridDimension`, `GridFloat`, ESRI ASCII (`.asc`) and raster grid I/O,
+      `terra` conversion bridges, occurrence & background helpers, missing-data
+      utilities, `Sample` and `Layer` objects, and streaming CSV readers/writers.
+    contents:
+      - maxent_dimension
+      - create_grid_dimension
+      - get_grid_dimension_info
+      - coords_to_rowcol
+      - maxent_grid
+      - create_grid_float
+      - maxent_grid_info
+      - grid_float_info
+      - maxent_grid_from_matrix
+      - grid_from_matrix
+      - grid_float_from_matrix
+      - maxent_grid_to_matrix
+      - grid_to_matrix
+      - grid_float_to_matrix
+      - maxent_grid_from_terra
+      - maxent_grid_to_terra
+      - grid_get_value
+      - grid_get_values_batch
+      - grid_set_value
+      - grid_has_data
+      - maxent_read_asc
+      - grid_read_asc
+      - maxent_write_asc
+      - grid_write_asc
+      - maxent_read_grid
+      - grid_read_file
+      - maxent_read_occurrences
+      - maxent_background_indices
+      - maxent_complete_cases
+      - maxent_impute_means
+      - maxent_sample
+      - create_sample
+      - get_sample_info
+      - sample_get_feature
+      - sample_set_feature
+      - print.maxent_sample
+      - maxent_layer
+      - create_layer
+      - maxent_layer_info
+      - get_layer_info
+      - maxent_layer_name
+      - layer_name_from_path
+      - maxent_csv_open
+      - csv_open
+      - maxent_csv_headers
+      - csv_headers
+      - maxent_csv_next
+      - csv_next_record
+      - maxent_csv_read_column
+      - csv_read_double_column
+      - maxent_csv_close
+      - csv_close
+      - maxent_csv_write_open
+      - csv_writer_open
+      - maxent_csv_write
+      - csv_writer_print
+      - maxent_csv_write_num
+      - csv_writer_print_double
+      - maxent_csv_write_row
+      - csv_writer_println
+      - maxent_csv_write_close
+      - csv_writer_close
+
+  - title: Bundled Example Datasets
+    desc: >
+      Empirical occurrence records bundled for examples, tests, and benchmarks.
+    contents:
+      - example_occ_df

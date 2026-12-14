@@ -1,0 +1,86 @@
+#!/bin/sh
+if [ -d "${HOME}/.cargo/bin" ]; then
+  export PATH="${PATH}:${HOME}/.cargo/bin"
+fi
+
+CARGO_VERSION="$(cargo --version 2>/dev/null)"
+
+if [ $? -ne 0 ] || [ -z "${CARGO_VERSION}" ]; then
+  echo "-------------- ERROR: CONFIGURATION FAILED --------------------"
+  echo ""
+  echo "The cargo command is not available. To install Rust, please refer"
+  echo "to the official instruction:"
+  echo ""
+  echo "https://www.rust-lang.org/tools/install"
+  echo ""
+  echo "---------------------------------------------------------------"
+  exit 1
+fi
+
+RUSTC_VERSION="$(rustc --version 2>/dev/null)"
+
+if [ $? -ne 0 ] || [ -z "${RUSTC_VERSION}" ]; then
+  echo "-------------- ERROR: CONFIGURATION FAILED --------------------"
+  echo ""
+  echo "The rustc compiler is not available (rustc >= 1.90.0 required)."
+  echo "https://www.rust-lang.org/tools/install"
+  echo ""
+  echo "---------------------------------------------------------------"
+  exit 1
+fi
+
+RUSTC_SEMVER="$(echo "${RUSTC_VERSION}" | sed -n 's/^rustc \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')"
+if [ -n "${RUSTC_SEMVER}" ]; then
+  RUSTC_MAJOR="$(echo "${RUSTC_SEMVER}" | cut -d. -f1)"
+  RUSTC_MINOR="$(echo "${RUSTC_SEMVER}" | cut -d. -f2)"
+  if [ "${RUSTC_MAJOR}" -lt 1 ] || { [ "${RUSTC_MAJOR}" -eq 1 ] && [ "${RUSTC_MINOR}" -lt 90 ]; }; then
+    echo "-------------- ERROR: CONFIGURATION FAILED --------------------"
+    echo "Found '${RUSTC_VERSION}', but maxentrust requires rustc >= 1.90.0."
+    echo "---------------------------------------------------------------"
+    exit 1
+  fi
+fi
+
+# Report Rust versions to comply with CRAN policy
+echo "using Rust package manager: '${CARGO_VERSION}'"
+echo "using Rust compiler: '${RUSTC_VERSION}'"
+
+if [ "$(uname)" = "Emscripten" ]; then
+  TARGET="wasm32-unknown-emscripten"
+fi
+
+if [ -n "${SAVVY_PROFILE}" ]; then
+  PROFILE="${SAVVY_PROFILE}"
+elif [ "${DEBUG}" = "true" ]; then
+  PROFILE=dev
+else
+  PROFILE=release
+fi
+
+if [ -n "${SAVVY_FEATURES}" ]; then
+  FEATURE_FLAGS="--features '${SAVVY_FEATURES}'"
+fi
+
+if [ -f "src/rust/vendor.tar.xz" ]; then
+  VENDORING="yes"
+  OFFLINE_OPTION="--offline"
+  BEFORE_CARGO_BUILD="${BEFORE_CARGO_BUILD}"' export CARGO_HOME="$(CURDIR)/.cargo" \&\&'
+else
+  VENDORING="no"
+  OFFLINE_OPTION=""
+fi
+
+if [ "$(uname)" = "Darwin" ]; then
+  MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
+  echo "using macOS deployment target: ${MACOSX_DEPLOYMENT_TARGET}"
+  BEFORE_CARGO_BUILD="${BEFORE_CARGO_BUILD}"' export MACOSX_DEPLOYMENT_TARGET="'"${MACOSX_DEPLOYMENT_TARGET}"'" \&\&'
+fi
+
+sed \
+  -e "s/@TARGET@/${TARGET}/" \
+  -e "s/@PROFILE@/${PROFILE}/" \
+  -e "s/@FEATURE_FLAGS@/${FEATURE_FLAGS}/" \
+  -e "s/@VENDORING@/${VENDORING}/" \
+  -e "s/@OFFLINE_OPTION@/${OFFLINE_OPTION}/" \
+  -e "s|@BEFORE_CARGO_BUILD@|${BEFORE_CARGO_BUILD}|" \
+  src/Makevars.in > src/Makevars
