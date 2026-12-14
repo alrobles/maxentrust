@@ -1,0 +1,9 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  species-distribution-example: species-distribution-example.html
+last_built: 2026-12-14T08:40Z
+urls:
+  reference: https://alrobles.github.io/maxentrust/reference
+  article: https://alrobles.github.io/maxentrust/articles
