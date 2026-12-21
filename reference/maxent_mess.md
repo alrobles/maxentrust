@@ -41,13 +41,15 @@ A named list with:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+g1 <- maxent_grid_from_matrix(matrix(c(5, 15, 25, 35), 2, 2), 0, 0, 1, name = "temp")
+g2 <- maxent_grid_from_matrix(matrix(c(100, 150, 200, 250), 2, 2), 0, 0, 1, name = "precip")
 result <- maxent_mess(
   list(g1, g2),
-  list(temp_train_vals, precip_train_vals),
+  list(c(10, 15, 20), c(120, 150, 180)),
   c("temp", "precip")
 )
-mess_mat <- maxent_grid_to_matrix(result$mess_grid)
-mod_mat <- maxent_grid_to_matrix(result$mod_grid)
-} # }
+maxent_grid_to_matrix(result$mess_grid)
+#>           [,1] [,2]
+#> [1,] -50.00000  -50
+#> [2,]  66.66666 -150
 ```

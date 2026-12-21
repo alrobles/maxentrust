@@ -2,33 +2,32 @@
 
 > Pure-Rust implementation of Maximum Entropy (Maxent 3.4.4) species
 > distribution modeling for R via
-> [`savvy`](https://github.com/yutannihilation/savvy) + GDAL-free
-> geospatial raster I/O via [`terrio`](https://terrio.dev/rust/), with
-> 100% 1:1 API parity with `maxentcpp`.
+> [`savvy`](https://github.com/yutannihilation/savvy), with 1:1 API
+> parity with `maxentcpp` and seamless GDAL-free geospatial
+> raster/vector delegation to
+> [`terrio`](https://github.com/opengeos/terrio).
 
 ## Highlights
 
-- **100% Pure-Rust Engine (`savvy` + `terrio` + `rayon`)**: Zero `Rcpp`,
+- **Lightweight Pure-Rust Engine (`savvy` + `rayon`)**: Zero `Rcpp`,
   zero `RcppEigen`, zero `GDAL`, zero `PROJ`, and zero external C/C++
   system libraries required (`1.68x–1.91x` faster single-threaded
-  fitting and `4.22x–4.40x` faster spatial projection than `maxentcpp`).
-- **Native `MaxentRaster`
-  ([`maxent_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_rast.md))
-  & Out-of-Core Streaming**: Multi-layer lazy and in-memory raster stack
-  supporting GeoTIFF, BigTIFF, Cloud Optimized GeoTIFF (COG), ESRI ASCII
-  Grid (`.asc`), BIL/ENVI, VRT, Soberon-Peterson polygon accessible-area
-  (`M`) masking
-  ([`maxent_rast_mask()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_mask.md)),
-  instant COG overview previews
-  ([`maxent_rast_preview()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_preview.md)),
-  spatial cropping
-  ([`maxent_rast_crop()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_crop.md)),
-  CRS warping
-  ([`maxent_rast_warp()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_warp.md)),
-  CRS-aware coordinate extraction
-  ([`maxent_rast_extract()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_extract.md)),
-  and true out-of-core `f32` strip-to-GeoTIFF projection
-  ([`maxent_project_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_project_rast.md)).
+  fitting and `4.22x–4.40x` faster spatial projection than `maxentcpp`),
+  with `vendor.tar.xz` `< 1 MB` for CRAN offline builds.
+- **Native `MaxentRaster` & `Package: terrio` Integration**: Accepts
+  `terrio::tr_raster()` (`terrio_rast`), `terrio::tr_vector()`
+  (`terrio_vect`), native ESRI ASCII `.asc` grids,
+  [`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html),
+  and `GridFloat` objects across
+  [`maxent_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_rast.md),
+  [`maxent_rast_mask()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_mask.md),
+  [`maxent_rast_crop()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_crop.md),
+  [`maxent_rast_warp()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_warp.md),
+  [`maxent_rast_extract()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_extract.md),
+  [`maxent_rast_preview()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_preview.md),
+  [`maxent_project_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_project_rast.md),
+  and
+  [`maxent_spatial_cv()`](https://alrobles.github.io/maxentrust/reference/maxent_spatial_cv.md).
 - **Ecological Rigor & Transparent
   [`saveRDS()`](https://rdrr.io/r/base/readRDS.html) Persistence**:
   Spherical $`\cos(\varphi)`$ cell-area quadrature weights
@@ -68,7 +67,7 @@
 ## Installation
 
 Requires R (\>= 4.1.0) and a standard Rust toolchain (`cargo` and
-`rustc >= 1.90.0`):
+`rustc >= 1.88.0`):
 
 ``` r
 

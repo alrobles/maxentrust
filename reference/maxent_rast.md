@@ -1,11 +1,13 @@
-# Create or Open a Pure-Rust GDAL-Free Raster Stack
+# Create or Open a Raster Stack (`MaxentRaster`)
 
-Constructs a `MaxentRaster` object backed by the pure-Rust `terrio`
-geospatial engine (zero `GDAL` or `PROJ` system dependencies). Accepts
-file paths (GeoTIFF, Cloud Optimized GeoTIFF, ESRI ASCII `.asc`, BIL,
-VRT), numeric matrices, or an existing
-[`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html)
-for seamless interoperability.
+Constructs a `MaxentRaster` object backed by pure-Rust
+`InMemorySpatialBackend` (with native ESRI ASCII `.asc` I/O) or lazy
+streaming over `terrio::terrio_rast` (or
+[`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html)).
+Accepts file paths (ESRI ASCII `.asc`, plus GeoTIFF / Cloud Optimized
+GeoTIFF / BIL / VRT when `terrio` or `terra` is installed), numeric
+matrices, `terrio_rast`, `GridFloat`, or
+[`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html).
 
 ## Usage
 
@@ -26,7 +28,7 @@ maxent_rast(
 - x:
 
   Character vector of raster file paths, a numeric `matrix`, a
-  `MaxentRaster` object, or a
+  `MaxentRaster`, a `terrio_rast`, a `GridFloat`, or a
   [`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html).
 
 - xmin, ymin:
@@ -54,3 +56,12 @@ maxent_rast(
 ## Value
 
 An external-pointer S3 object of class `"MaxentRaster"`.
+
+## Examples
+
+``` r
+m <- matrix(1:6, nrow = 2, ncol = 3, byrow = TRUE)
+r <- maxent_rast(m, xmin = -100, ymin = 18, res = 0.5, names = "bio1")
+maxent_rast_info(r)$nrows
+#> [1] 2
+```

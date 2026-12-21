@@ -1,11 +1,6 @@
-# Query 1-Based Cell Indices on a `MaxentRaster` Without `terra`
+# Query 1-Based Cell Indices on a `MaxentRaster`
 
-When `xy` is `NULL`, returns an integer vector of 1-based row-major cell
-indices (`1 .. nrows * ncols`) for all cells with valid finite (non-`NA`
-/ non-`NaN`) values across all layers (analogous to `terra::cells(r)`).
-When `xy` is a two-column coordinate matrix or `data.frame`, returns the
-1-based cell index for each `(x, y)` point (`NA_integer_` if out of
-bounds, analogous to `terra::cellFromXY(r, xy)`).
+Query 1-Based Cell Indices on a `MaxentRaster`
 
 ## Usage
 
@@ -32,3 +27,11 @@ maxent_rast_cells(r, xy = NULL, valid_only = FALSE)
 ## Value
 
 Integer vector of 1-based cell indices.
+
+## Examples
+
+``` r
+r <- maxent_rast(matrix(c(1, NA, 3, 4), 2, 2, byrow = TRUE), xmin = 0, ymin = 0, res = 1)
+maxent_rast_cells(r)
+#> [1] 1 3 4
+```

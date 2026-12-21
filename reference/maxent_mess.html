@@ -11,7 +11,7 @@ Negative MESS values indicate novel (non-analog) environments."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">maxentrust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,7 +37,7 @@ Negative MESS values indicate novel (non-analog) environments."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Compute MESS (Multivariate Environmental Similarity Surface)</h1>
-      <small class="dont-index">Source: <a href="https://github.com/alrobles/maxentrust/blob/v0.3.0/R/clamping_novelty.R" class="external-link"><code>R/clamping_novelty.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/alrobles/maxentrust/blob/main/R/clamping_novelty.R" class="external-link"><code>R/clamping_novelty.R</code></a></small>
       <div class="d-none name"><code>maxent_mess.Rd</code></div>
     </div>
 
@@ -83,15 +83,17 @@ index (1-based)</p></dd>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">g1</span> <span class="op">&lt;-</span> <span class="fu"><a href="maxent_grid_from_matrix.html">maxent_grid_from_matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">15</span>, <span class="fl">25</span>, <span class="fl">35</span><span class="op">)</span>, <span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">1</span>, name <span class="op">=</span> <span class="st">"temp"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">g2</span> <span class="op">&lt;-</span> <span class="fu"><a href="maxent_grid_from_matrix.html">maxent_grid_from_matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">150</span>, <span class="fl">200</span>, <span class="fl">250</span><span class="op">)</span>, <span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">1</span>, name <span class="op">=</span> <span class="st">"precip"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">maxent_mess</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">g1</span>, <span class="va">g2</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">temp_train_vals</span>, <span class="va">precip_train_vals</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">15</span>, <span class="fl">20</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">120</span>, <span class="fl">150</span>, <span class="fl">180</span><span class="op">)</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"temp"</span>, <span class="st">"precip"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">mess_mat</span> <span class="op">&lt;-</span> <span class="fu"><a href="maxent_grid_to_matrix.html">maxent_grid_to_matrix</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">mess_grid</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">mod_mat</span> <span class="op">&lt;-</span> <span class="fu"><a href="maxent_grid_to_matrix.html">maxent_grid_to_matrix</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">mod_grid</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="maxent_grid_to_matrix.html">maxent_grid_to_matrix</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">mess_grid</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           [,1] [,2]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1,] -50.00000  -50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2,]  66.66666 -150</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

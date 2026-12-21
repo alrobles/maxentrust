@@ -36,7 +36,30 @@ A `data.frame` with columns:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-contrib <- maxent_percent_contribution(model, c("temp", "precip"))
-} # }
+feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+#> $loss
+#> [1] 1.707971
+#> 
+#> $entropy
+#> [1] 1.738947
+#> 
+#> $iterations
+#> [1] 20
+#> 
+#> $converged
+#> [1] FALSE
+#> 
+#> $lambdas
+#> [1]  2.7567080 -0.7311878
+#> 
+#> $trajectory
+#> [1] iteration loss      entropy   lambda_0  lambda_1 
+#> <0 rows> (or 0-length row.names)
+#> 
+maxent_percent_contribution(fs, c("temp", "precip"))
+#>     name contribution
+#> 1   temp     79.03642
+#> 2 precip     20.96358
 ```

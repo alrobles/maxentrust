@@ -89,16 +89,18 @@ A `data.frame` with columns:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 env <- list(
-  temp = rnorm(110),
-  precip = rnorm(110),
-  elev = rnorm(110)
+  temp = seq(10, 25, length.out = 30),
+  precip = seq(200, 800, length.out = 30),
+  elev = rep(c(100, 200, 300), 10)
 )
 jk <- maxent_jackknife(
-  env, sample_indices = 100:109,
-  num_points = 110L
+  env, sample_indices = 20:29,
+  num_points = 30L, types = "linear", max_iter = 20L
 )
-print(jk)
-} # }
+jk
+#>   variable gain_without gain_only gain_full
+#> 1     temp     2.779373  2.779373  2.777464
+#> 2   precip     2.779373  2.779373  2.777464
+#> 3     elev     2.777464  3.401197  2.777464
 ```

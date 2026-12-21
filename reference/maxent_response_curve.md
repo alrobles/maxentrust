@@ -59,9 +59,42 @@ A `data.frame` with columns:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-curve <- maxent_response_curve(
-  model, list(g1, g2), c("temp", "precip"), var_index = 0
+g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "temp")
+g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "precip")
+feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+#> $loss
+#> [1] 1.707971
+#> 
+#> $entropy
+#> [1] 1.738947
+#> 
+#> $iterations
+#> [1] 20
+#> 
+#> $converged
+#> [1] FALSE
+#> 
+#> $lambdas
+#> [1]  2.7567080 -0.7311878
+#> 
+#> $trajectory
+#> [1] iteration loss      entropy   lambda_0  lambda_1 
+#> <0 rows> (or 0-length row.names)
+#> 
+maxent_response_curve(
+  fs, list(g1, g2), c("temp", "precip"), var_index = 0L, n_steps = 10L
 )
-} # }
+#>       value prediction
+#> 1  1.000000 0.08642522
+#> 2  1.888889 0.11554623
+#> 3  2.777778 0.15362273
+#> 4  3.666667 0.20273338
+#> 5  4.555556 0.26491224
+#> 6  5.444444 0.34168104
+#> 7  6.333333 0.43328385
+#> 8  7.222222 0.53764661
+#> 9  8.111111 0.64932584
+#> 10 9.000000 0.75911965
 ```

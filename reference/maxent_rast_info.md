@@ -19,3 +19,11 @@ maxent_rast_info(r)
 
 Named list with `nrows`, `ncols`, `nlyrs`, `xmin`, `xmax`, `ymin`,
 `ymax`, `res`, `nodata`, `crs`, and `names`.
+
+## Examples
+
+``` r
+r <- maxent_rast(matrix(1:4, 2, 2), xmin = 0, ymin = 0, res = 1)
+maxent_rast_info(r)$nlyrs
+#> [1] 1
+```

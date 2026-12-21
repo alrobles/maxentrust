@@ -86,12 +86,18 @@ A named list with:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-env <- list(temp = rnorm(110), precip = rnorm(110))
-cv <- maxent_cross_validate(
-  env, sample_indices = 100:109,
-  num_points = 110L, k = 5L
+env <- list(
+  temp = seq(10, 25, length.out = 30),
+  precip = seq(200, 800, length.out = 30)
 )
-print(cv$summary)
-} # }
+cv <- maxent_cross_validate(
+  env, sample_indices = 20:29,
+  num_points = 30L, k = 3L, types = "linear", max_iter = 20L
+)
+cv$summary
+#>   fold train_gain statistic
+#> 1    1   2.932564      fold
+#> 2    2   2.741130      fold
+#> 3    3   2.772906      fold
+#> 4   NA   2.815533      mean
 ```

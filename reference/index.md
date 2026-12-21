@@ -8,12 +8,12 @@ accessible-area (`M`) masking, COG overview previews, CRS warping, cell
 extraction, and out-of-core spatial projection without GDAL or PROJ.
 
 - [`maxentrust_backend_info()`](https://alrobles.github.io/maxentrust/reference/maxentrust_backend_info.md)
-  :
-
-  Return Runtime Metadata for the Compiled Rust and `terrio` Backend
+  : Return Runtime Metadata for the Compiled Rust and Geospatial Backend
 
 - [`maxent_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_rast.md)
-  : Create or Open a Pure-Rust GDAL-Free Raster Stack
+  :
+
+  Create or Open a Raster Stack (`MaxentRaster`)
 
 - [`maxent_rast_info()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_info.md)
   :
@@ -26,25 +26,22 @@ extraction, and out-of-core spatial projection without GDAL or PROJ.
   Read Cell Values or a Row Strip from a `MaxentRaster`
 
 - [`maxent_rast_extract()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_extract.md)
-  :
-
-  Extract Raster Values at Coordinates via Pure-Rust `terrio`
+  : Extract Raster Values at Coordinates
 
 - [`maxent_rast_cells()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_cells.md)
   :
 
-  Query 1-Based Cell Indices on a `MaxentRaster` Without `terra`
+  Query 1-Based Cell Indices on a `MaxentRaster`
 
 - [`maxent_rast_crop()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_crop.md)
   :
 
-  Crop a `MaxentRaster` to a Bounding Box via Pure-Rust `terrio`
+  Crop a `MaxentRaster` to a Bounding Box
 
 - [`maxent_rast_mask()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_mask.md)
   :
 
   Mask (and Crop) a `MaxentRaster` to an Accessible-Area (`M`) Polygon
-  via Pure-Rust `terrio`
 
 - [`maxent_rast_preview()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_preview.md)
   :
@@ -55,12 +52,12 @@ extraction, and out-of-core spatial projection without GDAL or PROJ.
 - [`maxent_rast_warp()`](https://alrobles.github.io/maxentrust/reference/maxent_rast_warp.md)
   :
 
-  Reproject and Resample a `MaxentRaster` via Pure-Rust `terrio`
+  Reproject and Resample a `MaxentRaster`
 
 - [`maxent_write_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_write_rast.md)
   :
 
-  Write a `MaxentRaster` to GeoTIFF or ESRI ASCII Grid
+  Write a `MaxentRaster` to ESRI ASCII Grid or GeoTIFF
 
 - [`maxent_project_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_project_rast.md)
   :

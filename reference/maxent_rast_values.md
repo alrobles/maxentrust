@@ -26,3 +26,17 @@ maxent_rast_values(r, row_off = 0L, nrows = NULL)
 
 Numeric matrix of dimension `(nrows * ncols) x nlyrs` with column names
 set to layer names.
+
+## Examples
+
+``` r
+r <- maxent_rast(matrix(1:6, 2, 3, byrow = TRUE), names = "bio1")
+maxent_rast_values(r)
+#>      bio1
+#> [1,]    1
+#> [2,]    2
+#> [3,]    3
+#> [4,]    4
+#> [5,]    5
+#> [6,]    6
+```

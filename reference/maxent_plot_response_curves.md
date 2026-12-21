@@ -71,10 +71,34 @@ Invisibly returns a named list of file paths written.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-maxent_plot_response_curves(
-  model, list(g1, g2), c("bio1", "bio12"),
-  output_dir = tempdir(), species = "Sp1"
+g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "bio1")
+g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "bio12")
+feats <- maxent_generate_features(list(bio1 = 1:9, bio12 = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+#> $loss
+#> [1] 1.707971
+#> 
+#> $entropy
+#> [1] 1.738947
+#> 
+#> $iterations
+#> [1] 20
+#> 
+#> $converged
+#> [1] FALSE
+#> 
+#> $lambdas
+#> [1]  2.7567080 -0.7311878
+#> 
+#> $trajectory
+#> [1] iteration loss      entropy   lambda_0  lambda_1 
+#> <0 rows> (or 0-length row.names)
+#> 
+out_dir <- tempfile("mx_rc_")
+paths <- maxent_plot_response_curves(
+  fs, list(g1, g2), c("bio1", "bio12"),
+  output_dir = out_dir, species = "Sp1", n_steps = 10L
 )
-} # }
+unlink(out_dir, recursive = TRUE)
 ```

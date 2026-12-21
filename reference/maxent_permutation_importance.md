@@ -71,10 +71,35 @@ A `data.frame` with columns:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-imp <- maxent_permutation_importance(
-  model, list(g1, g2), c("temp", "precip"),
-  pres_rows, pres_cols, abs_rows, abs_cols
+g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "temp")
+g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "precip")
+feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+#> $loss
+#> [1] 1.707971
+#> 
+#> $entropy
+#> [1] 1.738947
+#> 
+#> $iterations
+#> [1] 20
+#> 
+#> $converged
+#> [1] FALSE
+#> 
+#> $lambdas
+#> [1]  2.7567080 -0.7311878
+#> 
+#> $trajectory
+#> [1] iteration loss      entropy   lambda_0  lambda_1 
+#> <0 rows> (or 0-length row.names)
+#> 
+maxent_permutation_importance(
+  fs, list(g1, g2), c("temp", "precip"),
+  c(2L, 2L, 2L), c(0L, 1L, 2L), c(0L, 0L, 1L), c(0L, 1L, 0L)
 )
-} # }
+#>     name permutation_importance
+#> 1   temp                      0
+#> 2 precip                      0
 ```

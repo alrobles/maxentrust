@@ -78,12 +78,15 @@ Invisibly returns `results_file`.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+tmp <- tempfile(fileext = ".csv")
+contrib <- data.frame(name = c("bio1", "bio12"), contribution = c(70, 30))
+perm_imp <- data.frame(name = c("bio1", "bio12"), permutation_importance = c(65, 35))
 maxent_append_results_csv(
-  file.path(output_dir, "maxentResults.csv"),
-  species = "Sp1", n_training = 50L, training_gain = 1.23,
+  tmp, species = "Sp1", n_training = 50L, training_gain = 1.23,
   training_auc = 0.95, entropy = 6.7,
   contributions_df = contrib, perm_imp_df = perm_imp
 )
-} # }
+file.exists(tmp)
+#> [1] TRUE
+unlink(tmp)
 ```

@@ -74,14 +74,28 @@ Invisibly returns a named list with all reported metrics.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+eval_res <- maxent_evaluate(c(0.8, 0.9, 0.7), c(0.1, 0.2, 0.3, 0.4))
+contrib <- data.frame(name = c("bio1", "bio12"), contribution = c(70, 30))
+perm_imp <- data.frame(name = c("bio1", "bio12"), permutation_importance = c(65, 35))
 maxent_print_results(
   species = "Sp1",
-  eval_result = maxent_evaluate(pres_preds, bg_preds),
+  eval_result = eval_res,
   contributions_df = contrib,
   perm_imp_df = perm_imp,
-  n_presence = length(pres_rows),
-  n_background = length(bg_rows)
+  n_presence = 3L,
+  n_background = 4L
 )
-} # }
+#> class         : MaxEnt
+#> species       : Sp1
+#> n presence    : 3
+#> n background  : 4
+#> 
+#> Training statistics
+#>   AUC             : 1.0000
+#> 
+#> Variable contributions
+#>   Variable              Contribution (%)  Permutation importance (%)
+#>   bio1                              70.0                       65.0
+#>   bio12                             30.0                       35.0
+#> 
 ```

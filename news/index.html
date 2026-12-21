@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">maxentrust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,9 +33,23 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/alrobles/maxentrust/blob/v0.3.0/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/alrobles/maxentrust/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.4.0" id="maxentrust-040">maxentrust 0.4.0<a class="anchor" aria-label="anchor" href="#maxentrust-040"></a></h2>
+<ul><li>
+<strong>Lightweight CRAN-Ready Architecture &amp; <code>Package: terrio</code> Delegation</strong>:
+<ul><li>Split the Rust workspace into a pure-Rust <code>lib</code> core crate (<code>src/rust/core/</code>, <code>crate-type = ["lib"]</code>) and a thin <code>savvy</code> FFI wrapper (<code>src/rust/</code>, <code>crate-type = ["staticlib"]</code>), eliminating staticlib bloat for downstream Rust consumers and adding <code>[profile.dev]</code> / <code>[profile.test]</code> <code>strip = "debuginfo"</code>.</li>
+<li>Removed the vendored <code>terrio 0.13.1</code> dependency tree from <code>maxentrust</code>’s CRAN tarball (<code>vendor.tar.xz</code> reduced from ~142 crates / ~21 MiB to ~16 crates / <code>&lt; 1 MiB</code>), lowering MSRV to <code>rustc &gt;= 1.88.0</code>.</li>
+<li>Generalized <code>SpatialBackend</code>, <code>SpatialRasterBackgroundProvider</code>, <code>Projection::project_spatial_backend_with_observer</code>, <code>importance</code>, and <code>response_curve</code> over <code>&amp;dyn SpatialBackend</code>, enabling direct streaming interoperability with <code>Package: terrio</code> (<code>&gt;= 0.15.0</code>, <code>terrio_rast</code> / <code>terrio_vect</code>) as well as <code><a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a></code> and native <code>.asc</code> grids.</li>
+</ul></li>
+<li>
+<strong>CRAN &amp; Cross-Platform Check Polish</strong>:
+<ul><li>Replaced all 16 <code>\dontrun{}</code> example blocks with fast, self-contained runnable <code>@examples</code>.</li>
+<li>Fixed Windows <code>R CMD check</code> <code><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2()</a></code> argument handling in <code>test-quadrature-offsets-rds.R</code>.</li>
+</ul></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="maxentrust-030">maxentrust 0.3.0<a class="anchor" aria-label="anchor" href="#maxentrust-030"></a></h2>
 <ul><li>

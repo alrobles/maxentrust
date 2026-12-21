@@ -9,7 +9,7 @@ implementation of the Maxent 3.4.4 engine with zero-copy R bindings via
 **terrio**.
 
 `maxentrust` provides 1:1 API parity with all 161 exported functions of
-`maxentcpp` (184 total exports in `v0.3.0`) while adding:
+`maxentcpp` (184 total exports in `v0.4.0`) while adding:
 
 - A native pure-Rust raster stack (`MaxentRaster` /
   [`maxent_rast()`](https://alrobles.github.io/maxentrust/reference/maxent_rast.md))

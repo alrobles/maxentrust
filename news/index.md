@@ -1,5 +1,32 @@
 # Changelog
 
+## maxentrust 0.4.0
+
+- **Lightweight CRAN-Ready Architecture & `Package: terrio`
+  Delegation**:
+  - Split the Rust workspace into a pure-Rust `lib` core crate
+    (`src/rust/core/`, `crate-type = ["lib"]`) and a thin `savvy` FFI
+    wrapper (`src/rust/`, `crate-type = ["staticlib"]`), eliminating
+    staticlib bloat for downstream Rust consumers and adding
+    `[profile.dev]` / `[profile.test]` `strip = "debuginfo"`.
+  - Removed the vendored `terrio 0.13.1` dependency tree from
+    `maxentrust`’s CRAN tarball (`vendor.tar.xz` reduced from ~142
+    crates / ~21 MiB to ~16 crates / `< 1 MiB`), lowering MSRV to
+    `rustc >= 1.88.0`.
+  - Generalized `SpatialBackend`, `SpatialRasterBackgroundProvider`,
+    `Projection::project_spatial_backend_with_observer`, `importance`,
+    and `response_curve` over `&dyn SpatialBackend`, enabling direct
+    streaming interoperability with `Package: terrio` (`>= 0.15.0`,
+    `terrio_rast` / `terrio_vect`) as well as
+    [`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html)
+    and native `.asc` grids.
+- **CRAN & Cross-Platform Check Polish**:
+  - Replaced all 16 `\dontrun{}` example blocks with fast,
+    self-contained runnable `@examples`.
+  - Fixed Windows `R CMD check`
+    [`system2()`](https://rdrr.io/r/base/system2.html) argument handling
+    in `test-quadrature-offsets-rds.R`.
+
 ## maxentrust 0.3.0
 
 - **Sub-second parallel hyperparameter sweeps & leakage-free nested
