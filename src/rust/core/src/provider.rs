@@ -1,17 +1,12 @@
 //! Streaming background tile providers for `FeaturedSpace`.
 //!
 //! Ports `maxent::BackgroundProvider`, `DenseMatrixBackgroundProvider`,
-//! `CachingBackgroundProvider`, and `RcppCallbackBackgroundProvider` from
-//! `maxentcpp`, and adds [`TerrioRasterBackgroundProvider`], a 100% pure-Rust
-//! GDAL-free streaming provider directly over [`crate::spatial::RasterStack`].
+//! and `CachingBackgroundProvider` from `maxentcpp`, and provides
+//! [`SpatialRasterBackgroundProvider`] directly over any [`SpatialBackend`].
 
 use std::sync::Arc;
 
-#[cfg(feature = "r-ffi")]
-use savvy::{FunctionArgs, FunctionSexp, IntegerSexp, NotAvailableValue, RealSexp, Sexp};
-
-#[cfg(feature = "terrio-fs")]
-use crate::spatial::RasterStack;
+use crate::spatial_backend::SpatialBackend;
 
 /// Column-major dense `(nrows x ncols)` tile of `f64` environmental values.
 ///
@@ -283,33 +278,36 @@ impl BackgroundProvider for CachingBackgroundProvider {
     }
 }
 
-/// Default row-strip height used when streaming a [`RasterStack`] via `terrio`.
-pub const DEFAULT_TERRIO_STRIP_ROWS: usize = 128;
+/// Default row-strip height used when streaming a [`SpatialBackend`].
+pub const DEFAULT_RASTER_STRIP_ROWS: usize = 128;
+/// Compatibility alias for [`DEFAULT_RASTER_STRIP_ROWS`].
+pub const DEFAULT_TERRIO_STRIP_ROWS: usize = DEFAULT_RASTER_STRIP_ROWS;
 
-/// Scan a [`RasterStack`] in bounded row strips, returning `(num_finite_cells, is_finite_mask)`.
+/// Scan a [`SpatialBackend`] in bounded row strips, returning `(num_finite_cells, is_finite_mask)`.
 ///
-/// `is_finite_mask` has length `stack.rows * stack.cols` in standard row-major
+/// `is_finite_mask` has length `backend.nrows() * backend.ncols()` in standard row-major
 /// top-to-bottom, left-to-right raster cell order (matching 1-based `terra` cell indices).
-#[cfg(feature = "terrio-fs")]
-pub fn scan_terrio_finite_cells(
-    stack: &RasterStack,
+pub fn scan_backend_finite_cells(
+    backend: &dyn SpatialBackend,
     strip_rows: usize,
 ) -> Result<(usize, Vec<bool>), String> {
-    let nlyr = stack.nlyr();
+    let nlyr = backend.nlyrs();
     if nlyr == 0 {
-        return Err("RasterStack has 0 layers".to_string());
+        return Err("SpatialBackend has 0 layers".to_string());
     }
+    let rows = backend.nrows();
+    let cols = backend.ncols();
     let step = strip_rows.max(1);
-    let total_cells = stack.ncell();
+    let total_cells = backend.ncells();
     let mut is_finite = vec![false; total_cells];
     let mut finite_count = 0usize;
 
     let mut row_off = 0usize;
-    while row_off < stack.rows {
-        let nrows = step.min(stack.rows - row_off);
-        let raw = stack.read_row_strip_col_major(row_off, nrows)?;
-        let strip_cells = nrows * stack.cols;
-        let cell_base = row_off * stack.cols;
+    while row_off < rows {
+        let nrows = step.min(rows - row_off);
+        let raw = backend.read_row_strip_col_major(row_off, nrows)?;
+        let strip_cells = nrows * cols;
+        let cell_base = row_off * cols;
 
         for i in 0..strip_cells {
             let mut ok = true;
@@ -330,49 +328,47 @@ pub fn scan_terrio_finite_cells(
     Ok((finite_count, is_finite))
 }
 
-/// Pure-Rust GDAL-free streaming [`BackgroundProvider`] over [`RasterStack`] (`terrio`).
+/// Pure-Rust streaming [`BackgroundProvider`] over any [`SpatialBackend`].
 ///
-/// Streams row strips via [`RasterStack::read_row_strip_col_major`], filtering out
+/// Streams row strips via [`SpatialBackend::read_row_strip_col_major`], filtering out
 /// any cell where at least one layer is `NaN` / non-finite, and skipping all-`NaN`
 /// strips cleanly so finite-stream indices match valid raster cells 1:1.
-#[cfg(feature = "terrio-fs")]
-pub struct TerrioRasterBackgroundProvider {
-    stack: Arc<RasterStack>,
+pub struct SpatialRasterBackgroundProvider<B: SpatialBackend> {
+    backend: B,
     strip_rows: usize,
     current_row: usize,
     num_points: usize,
 }
 
-#[cfg(feature = "terrio-fs")]
-impl TerrioRasterBackgroundProvider {
-    /// Create a [`TerrioRasterBackgroundProvider`] with default row-strip height.
-    pub fn new(stack: Arc<RasterStack>) -> Result<Self, String> {
-        Self::with_strip_rows(stack, DEFAULT_TERRIO_STRIP_ROWS)
+impl<B: SpatialBackend> SpatialRasterBackgroundProvider<B> {
+    /// Create a [`SpatialRasterBackgroundProvider`] with default row-strip height.
+    pub fn new(backend: B) -> Result<Self, String> {
+        Self::with_strip_rows(backend, DEFAULT_RASTER_STRIP_ROWS)
     }
 
-    /// Create a [`TerrioRasterBackgroundProvider`] with custom row-strip height (`>= 1`).
-    pub fn with_strip_rows(stack: Arc<RasterStack>, strip_rows: usize) -> Result<Self, String> {
+    /// Create a [`SpatialRasterBackgroundProvider`] with custom row-strip height (`>= 1`).
+    pub fn with_strip_rows(backend: B, strip_rows: usize) -> Result<Self, String> {
         let step = strip_rows.max(1);
-        let (num_points, _) = scan_terrio_finite_cells(&stack, step)?;
+        let (num_points, _) = scan_backend_finite_cells(&backend, step)?;
         Ok(Self {
-            stack,
+            backend,
             strip_rows: step,
             current_row: 0,
             num_points,
         })
     }
 
-    /// Create a [`TerrioRasterBackgroundProvider`] when `num_points` has already been scanned.
+    /// Create a [`SpatialRasterBackgroundProvider`] when `num_points` has already been scanned.
     pub fn with_known_num_points(
-        stack: Arc<RasterStack>,
+        backend: B,
         strip_rows: usize,
         num_points: usize,
     ) -> Result<Self, String> {
-        if stack.nlyr() == 0 {
-            return Err("RasterStack has 0 layers".to_string());
+        if backend.nlyrs() == 0 {
+            return Err("SpatialBackend has 0 layers".to_string());
         }
         Ok(Self {
-            stack,
+            backend,
             strip_rows: strip_rows.max(1),
             current_row: 0,
             num_points,
@@ -380,26 +376,27 @@ impl TerrioRasterBackgroundProvider {
     }
 }
 
-#[cfg(feature = "terrio-fs")]
-impl BackgroundProvider for TerrioRasterBackgroundProvider {
+impl<B: SpatialBackend> BackgroundProvider for SpatialRasterBackgroundProvider<B> {
     fn num_points(&self) -> usize {
         self.num_points
     }
 
     fn num_layers(&self) -> usize {
-        self.stack.nlyr()
+        self.backend.nlyrs()
     }
 
     fn next_tile(&mut self) -> Result<Option<TileMatrix>, String> {
-        let nlyr = self.stack.nlyr();
-        while self.current_row < self.stack.rows {
-            let nrows = self.strip_rows.min(self.stack.rows - self.current_row);
+        let nlyr = self.backend.nlyrs();
+        let rows = self.backend.nrows();
+        let cols = self.backend.ncols();
+        while self.current_row < rows {
+            let nrows = self.strip_rows.min(rows - self.current_row);
             let raw = self
-                .stack
+                .backend
                 .read_row_strip_col_major(self.current_row, nrows)?;
             self.current_row += nrows;
 
-            let strip_cells = nrows * self.stack.cols;
+            let strip_cells = nrows * cols;
             let mut valid_indices = Vec::with_capacity(strip_cells);
             for i in 0..strip_cells {
                 let mut ok = true;
@@ -445,202 +442,6 @@ impl BackgroundProvider for TerrioRasterBackgroundProvider {
     }
 }
 
-/// R-callback [`BackgroundProvider`] invoking R closures `next_tile_fn()` and `reset_fn()`.
-///
-/// Mirrors `RcppCallbackBackgroundProvider` / `SpatRasterBackgroundProvider` in
-/// `maxentcpp/src/rcpp_streaming_provider.h`, preserving both R functions and an
-/// optional source `SpatRaster` SEXP across R GC cycles until dropped.
-#[cfg(feature = "r-ffi")]
-pub struct RCallbackBackgroundProvider {
-    num_points: usize,
-    num_layers: usize,
-    next_tile_fn: savvy::ffi::SEXP,
-    reset_fn: savvy::ffi::SEXP,
-    next_token: savvy::ffi::SEXP,
-    reset_token: savvy::ffi::SEXP,
-    preserved_token: Option<savvy::ffi::SEXP>,
-}
-
-#[cfg(feature = "r-ffi")]
-impl RCallbackBackgroundProvider {
-    /// Construct a callback-backed provider from validated R function `SEXP`s.
-    pub fn new(
-        num_points: usize,
-        num_layers: usize,
-        next_tile_fn: Sexp,
-        reset_fn: Sexp,
-        preserved_obj: Option<Sexp>,
-    ) -> Result<Self, String> {
-        if num_layers == 0 {
-            return Err("RCallbackBackgroundProvider: num_layers must be positive".to_string());
-        }
-        next_tile_fn.assert_function().map_err(|e| {
-            format!("RCallbackBackgroundProvider: next_tile_fn must be an R function: {e}")
-        })?;
-        reset_fn.assert_function().map_err(|e| {
-            format!("RCallbackBackgroundProvider: reset_fn must be an R function: {e}")
-        })?;
-
-        let next_token = savvy::protect::insert_to_preserved_list(next_tile_fn.0);
-        let reset_token = savvy::protect::insert_to_preserved_list(reset_fn.0);
-        let preserved_token = preserved_obj.and_then(|obj| {
-            if obj.is_null() {
-                None
-            } else {
-                Some(savvy::protect::insert_to_preserved_list(obj.0))
-            }
-        });
-
-        Ok(Self {
-            num_points,
-            num_layers,
-            next_tile_fn: next_tile_fn.0,
-            reset_fn: reset_fn.0,
-            next_token,
-            reset_token,
-            preserved_token,
-        })
-    }
-}
-
-#[cfg(feature = "r-ffi")]
-thread_local! {
-    static PENDING_R_ABORT: std::cell::RefCell<Option<savvy::Error>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-#[cfg(feature = "r-ffi")]
-pub(crate) fn stash_r_callback_error(label: &str, err: savvy::Error) -> String {
-    match err {
-        savvy::Error::Aborted(tok) => {
-            PENDING_R_ABORT.with(|cell| {
-                *cell.borrow_mut() = Some(savvy::Error::Aborted(tok));
-            });
-            "__R_UNWIND_ABORT__".to_string()
-        }
-        other => format!("RCallbackBackgroundProvider: {label} failed: {other}"),
-    }
-}
-
-#[cfg(feature = "r-ffi")]
-pub(crate) fn take_pending_r_abort() -> Option<savvy::Error> {
-    PENDING_R_ABORT.with(|cell| cell.borrow_mut().take())
-}
-
-#[cfg(feature = "r-ffi")]
-impl Drop for RCallbackBackgroundProvider {
-    fn drop(&mut self) {
-        savvy::protect::release_from_preserved_list(self.next_token);
-        savvy::protect::release_from_preserved_list(self.reset_token);
-        if let Some(tok) = self.preserved_token.take() {
-            savvy::protect::release_from_preserved_list(tok);
-        }
-    }
-}
-
-#[cfg(feature = "r-ffi")]
-impl BackgroundProvider for RCallbackBackgroundProvider {
-    fn num_points(&self) -> usize {
-        self.num_points
-    }
-
-    fn num_layers(&self) -> usize {
-        self.num_layers
-    }
-
-    fn next_tile(&mut self) -> Result<Option<TileMatrix>, String> {
-        let func = FunctionSexp(self.next_tile_fn);
-        let eval_res = func
-            .call(FunctionArgs::new())
-            .map_err(|e| stash_r_callback_error("next_tile_fn", e))?;
-        let res_sexp = Sexp(eval_res.inner());
-        if res_sexp.is_null() {
-            return Ok(None);
-        }
-
-        if res_sexp.is_real() {
-            let real_sexp = RealSexp::try_from(res_sexp)
-                .map_err(|e| format!("RCallbackBackgroundProvider: {e}"))?;
-            if real_sexp.is_empty() {
-                return Ok(None);
-            }
-            let dims = real_sexp.get_dim().ok_or_else(|| {
-                "RCallbackBackgroundProvider: next_tile_fn must return a matrix (missing dim)"
-                    .to_string()
-            })?;
-            if dims.len() != 2 {
-                return Err(
-                    "RCallbackBackgroundProvider: next_tile_fn must return a 2-D matrix"
-                        .to_string(),
-                );
-            }
-            let nrow = dims[0].max(0) as usize;
-            let ncol = dims[1].max(0) as usize;
-            if nrow == 0 {
-                return Ok(None);
-            }
-            if ncol != self.num_layers {
-                return Err(format!(
-                    "RCallbackBackgroundProvider: next_tile_fn returned a matrix with {} columns, expected {}",
-                    ncol, self.num_layers
-                ));
-            }
-            let data: Vec<f64> = real_sexp
-                .as_slice()
-                .iter()
-                .map(|&v| if v.is_na() || v.is_nan() { f64::NAN } else { v })
-                .collect();
-            TileMatrix::new(nrow, ncol, data).map(Some)
-        } else if res_sexp.is_integer() {
-            let int_sexp = IntegerSexp::try_from(res_sexp)
-                .map_err(|e| format!("RCallbackBackgroundProvider: {e}"))?;
-            if int_sexp.is_empty() {
-                return Ok(None);
-            }
-            let dims = int_sexp.get_dim().ok_or_else(|| {
-                "RCallbackBackgroundProvider: next_tile_fn must return a matrix (missing dim)"
-                    .to_string()
-            })?;
-            if dims.len() != 2 {
-                return Err(
-                    "RCallbackBackgroundProvider: next_tile_fn must return a 2-D matrix"
-                        .to_string(),
-                );
-            }
-            let nrow = dims[0].max(0) as usize;
-            let ncol = dims[1].max(0) as usize;
-            if nrow == 0 {
-                return Ok(None);
-            }
-            if ncol != self.num_layers {
-                return Err(format!(
-                    "RCallbackBackgroundProvider: next_tile_fn returned a matrix with {} columns, expected {}",
-                    ncol, self.num_layers
-                ));
-            }
-            let data: Vec<f64> = int_sexp
-                .as_slice()
-                .iter()
-                .map(|&v| if v.is_na() { f64::NAN } else { v as f64 })
-                .collect();
-            TileMatrix::new(nrow, ncol, data).map(Some)
-        } else {
-            Err(format!(
-                "RCallbackBackgroundProvider: next_tile_fn returned unsupported type '{}'",
-                res_sexp.get_human_readable_type_name()
-            ))
-        }
-    }
-
-    fn reset(&mut self) -> Result<(), String> {
-        let func = FunctionSexp(self.reset_fn);
-        let _ = func
-            .call(FunctionArgs::new())
-            .map_err(|e| stash_r_callback_error("reset_fn", e))?;
-        Ok(())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -678,15 +479,16 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "terrio-fs")]
-    fn terrio_provider_skips_all_nan_strips_and_filters_rows() {
+    fn spatial_provider_skips_all_nan_strips_and_filters_rows() {
+        use crate::spatial_backend::InMemorySpatialBackend;
+
         // 4 rows x 2 cols = 8 cells, 2 layers.
         // Make row 1 (cells 2, 3) completely NaN so strip_rows=1 hits an all-NaN strip!
         // Also make cell 5 have NaN in layer 2 only.
         let b1 = vec![1.0, 2.0, f64::NAN, f64::NAN, 5.0, 6.0, 7.0, 8.0];
         let b2 = vec![10.0, 20.0, f64::NAN, f64::NAN, 50.0, f64::NAN, 70.0, 80.0];
         let stack = Arc::new(
-            RasterStack::from_layers_row_major(
+            InMemorySpatialBackend::from_layers_row_major(
                 4,
                 2,
                 0.0,
@@ -701,14 +503,14 @@ mod tests {
             .unwrap(),
         );
 
-        let (count, mask) = scan_terrio_finite_cells(&stack, 1).unwrap();
+        let (count, mask) = scan_backend_finite_cells(stack.as_ref(), 1).unwrap();
         assert_eq!(count, 5);
         assert_eq!(
             mask,
             vec![true, true, false, false, true, false, true, true]
         );
 
-        let mut prov = TerrioRasterBackgroundProvider::with_strip_rows(stack, 1).unwrap();
+        let mut prov = SpatialRasterBackgroundProvider::with_strip_rows(stack, 1).unwrap();
         assert_eq!(prov.num_points(), 5);
         assert_eq!(prov.num_layers(), 2);
 

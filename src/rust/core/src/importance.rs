@@ -5,14 +5,10 @@
 //! `maxentcpp/src/cpp/include/maxent/variable_importance.hpp` (originally
 //! `density/tools/PermutationImportance.java` and `Stats.auc()` in Java Maxent 3.4.4).
 
-#[cfg(feature = "terrio-fs")]
-use terrio::{FloatReadOptions, Window};
-
 use crate::feature::FeatureKind;
 use crate::featured_space::FeaturedSpace;
 use crate::grid::GridFloatCore;
-#[cfg(feature = "terrio-fs")]
-use crate::spatial::{LayerBacking, RasterStack};
+use crate::spatial_backend::SpatialBackend;
 
 /// Single-variable importance entry (`percent_contribution` or `permutation_importance`).
 #[derive(Debug, Clone, PartialEq)]
@@ -299,77 +295,46 @@ fn extract_env_col_major_from_grids(
     Ok(out)
 }
 
-#[cfg(feature = "terrio-fs")]
 fn extract_env_col_major_from_raster(
-    stack: &RasterStack,
+    backend: &dyn SpatialBackend,
     rows: &[i32],
     cols: &[i32],
 ) -> Result<Vec<f64>, String> {
     let n = rows.len();
-    let n_vars = stack.nlyr();
+    let n_vars = backend.nlyrs();
     let mut out = vec![0.0f64; n * n_vars];
     if n == 0 {
         return Ok(out);
     }
 
-    let s_rows = stack.rows;
-    let s_cols = stack.cols;
+    let s_rows = backend.nrows();
+    let s_cols = backend.ncols();
+    let [x_min, _, _, y_max] = backend.extent();
+    let (dx, dy) = backend.resolution();
 
-    for (k, layer) in stack.layers.iter().enumerate() {
-        let col_slice = &mut out[k * n..(k + 1) * n];
-        match layer {
-            LayerBacking::Memory {
-                dataset,
-                band_1based,
-                name,
-            } => {
-                let opts = FloatReadOptions {
-                    bands: vec![*band_1based],
-                    overview: None,
-                    unscale: true,
-                };
-                for i in 0..n {
-                    let r = rows[i];
-                    let c = cols[i];
-                    if r >= 0 && (r as usize) < s_rows && c >= 0 && (c as usize) < s_cols {
-                        let win = Window::new(c as usize, r as usize, 1, 1);
-                        let px = dataset
-                            .read_window_f64(win, &opts)
-                            .map_err(|e| format!("Memory pixel read failed on '{name}': {e}"))?;
-                        if let Some(&v) = px.first()
-                            && v.is_finite()
-                        {
-                            col_slice[i] = v;
-                        }
-                    }
-                }
-            }
-            LayerBacking::Lazy {
-                path, band_1based, ..
-            } => {
-                let mut lazy = terrio::open_raster_lazy_or_whole(path)
-                    .map_err(|e| format!("Failed opening '{path}': {e}"))?
-                    .into_lazy();
-                let opts = FloatReadOptions {
-                    bands: vec![*band_1based],
-                    overview: None,
-                    unscale: true,
-                };
-                for i in 0..n {
-                    let r = rows[i];
-                    let c = cols[i];
-                    if r >= 0 && (r as usize) < s_rows && c >= 0 && (c as usize) < s_cols {
-                        let win = Window::new(c as usize, r as usize, 1, 1);
-                        let px = lazy
-                            .read_window_f64(win, &opts)
-                            .map_err(|e| format!("Pixel read failed on '{path}': {e}"))?;
-                        if let Some(&v) = px.first()
-                            && v.is_finite()
-                        {
-                            col_slice[i] = v;
-                        }
-                    }
-                }
+    let mut valid_pos = Vec::new();
+    let mut xs = Vec::new();
+    let mut ys = Vec::new();
+    for i in 0..n {
+        let r = rows[i];
+        let c = cols[i];
+        if r >= 0 && (r as usize) < s_rows && c >= 0 && (c as usize) < s_cols {
+            valid_pos.push(i);
+            xs.push(x_min + ((c as f64) + 0.5) * dx);
+            ys.push(y_max - ((r as f64) + 0.5) * dy);
+        }
+    }
+    if valid_pos.is_empty() {
+        return Ok(out);
+    }
+
+    let n_valid = valid_pos.len();
+    let extracted = backend.extract_xy_col_major(&xs, &ys, None)?;
+    for k in 0..n_vars {
+        for (vi, &orig_i) in valid_pos.iter().enumerate() {
+            let v = extracted[k * n_valid + vi];
+            if v.is_finite() {
+                out[k * n + orig_i] = v;
             }
         }
     }
@@ -417,12 +382,11 @@ pub fn permutation_importance(
     )
 }
 
-/// Compute permutation importance across a [`RasterStack`] (`MaxentRaster`) at 0-based `(row, col)` locations.
-#[cfg(feature = "terrio-fs")]
+/// Compute permutation importance across a [`SpatialBackend`] (`MaxentRaster`) at 0-based `(row, col)` locations.
 #[allow(clippy::too_many_arguments)]
 pub fn permutation_importance_raster(
     model: &FeaturedSpace,
-    stack: &RasterStack,
+    backend: &dyn SpatialBackend,
     feature_names: &[String],
     presence_rows: &[i32],
     presence_cols: &[i32],
@@ -430,10 +394,10 @@ pub fn permutation_importance_raster(
     absence_cols: &[i32],
     seed: u32,
 ) -> Result<Vec<ImportanceRow>, String> {
-    if stack.nlyr() == 0 {
+    if backend.nlyrs() == 0 {
         return Err("permutation_importance: env_grids must not be empty".to_string());
     }
-    if stack.nlyr() != feature_names.len() {
+    if backend.nlyrs() != feature_names.len() {
         return Err(
             "permutation_importance: env_grids and feature_names size mismatch".to_string(),
         );
@@ -445,8 +409,8 @@ pub fn permutation_importance_raster(
         return Err("permutation_importance: absence rows/cols size mismatch".to_string());
     }
 
-    let pres_mat = extract_env_col_major_from_raster(stack, presence_rows, presence_cols)?;
-    let abs_mat = extract_env_col_major_from_raster(stack, absence_rows, absence_cols)?;
+    let pres_mat = extract_env_col_major_from_raster(backend, presence_rows, presence_cols)?;
+    let abs_mat = extract_env_col_major_from_raster(backend, absence_rows, absence_cols)?;
 
     permutation_importance_from_matrices(
         model,
@@ -633,10 +597,9 @@ mod tests {
         assert!(imp1[1].value > imp1[2].value);
         assert!(imp1[3].value.abs() < 1e-12);
 
-        #[cfg(feature = "terrio-fs")]
         {
-            // RasterStack parity
-            let stack = RasterStack::from_layers_row_major(
+            use crate::spatial_backend::InMemorySpatialBackend;
+            let stack = InMemorySpatialBackend::from_layers_row_major(
                 8,
                 8,
                 0.0,

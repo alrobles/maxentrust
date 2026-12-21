@@ -20,3 +20,7 @@ names set to layer names.
 \description{
 Read Cell Values or a Row Strip from a \code{MaxentRaster}
 }
+\examples{
+r <- maxent_rast(matrix(1:6, 2, 3, byrow = TRUE), names = "bio1")
+maxent_rast_values(r)
+}

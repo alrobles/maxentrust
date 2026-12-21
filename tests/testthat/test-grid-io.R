@@ -88,18 +88,20 @@ test_that("read_grid auto-detects .asc and GeoTIFF (.tif via terrio)", {
   expect_equal(info_asc$ncols, 2)
   expect_equal(info_asc$count_data, 3)
 
-  # Write GeoTIFF via pure-Rust terrio and read into GridFloat via grid_read_file
-  mr <- maxent_rast(g)
-  maxent_write_rast(mr, tmp_tif)
-  g_tif <- maxent_read_grid(tmp_tif)
-  info_tif <- maxent_grid_info(g_tif)
-  expect_equal(info_tif$nrows, 2)
-  expect_equal(info_tif$ncols, 2)
-  expect_equal(info_tif$count_data, 3)
-  m_tif <- maxent_grid_to_matrix(g_tif)
-  expect_equal(m_tif[1, 1], 10, tolerance = 1e-5)
-  expect_true(is.na(m_tif[2, 1]))
-  expect_equal(m_tif[2, 2], 40, tolerance = 1e-5)
+  # Write GeoTIFF via terrio/terra and read into GridFloat via grid_read_file
+  if (requireNamespace("terrio", quietly = TRUE) || requireNamespace("terra", quietly = TRUE)) {
+    mr <- maxent_rast(g)
+    maxent_write_rast(mr, tmp_tif)
+    g_tif <- maxent_read_grid(tmp_tif)
+    info_tif <- maxent_grid_info(g_tif)
+    expect_equal(info_tif$nrows, 2)
+    expect_equal(info_tif$ncols, 2)
+    expect_equal(info_tif$count_data, 3)
+    m_tif <- maxent_grid_to_matrix(g_tif)
+    expect_equal(m_tif[1, 1], 10, tolerance = 1e-5)
+    expect_true(is.na(m_tif[2, 1]))
+    expect_equal(m_tif[2, 2], 40, tolerance = 1e-5)
+  }
 })
 
 test_that("CSV reader reads headers and records", {

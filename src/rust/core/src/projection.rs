@@ -1,20 +1,17 @@
 //! Spatial projection of trained [`FeaturedSpace`] models onto [`GridFloatCore`] grids
-//! and streaming pure-Rust `terrio` [`RasterStack`] stacks.
+//! and streaming [`SpatialBackend`] stacks.
 //!
 //! Direct 1:1 port of `maxent::Projection` in `maxentcpp/src/cpp/include/maxent/projection.hpp`
 //! (originally `density/Project.java` in Java Maxent 3.4.4), extended with:
 //! - Automatic `feature_names` layer-order permutation mapping, and
-//! - Out-of-core row-strip projection directly over [`RasterStack`] (`MaxentRaster`)
-//!   with [`SpatialStripObserver`] telemetry and direct `.tif` / `.asc` output via `terrio`.
+//! - Out-of-core row-strip projection directly over [`SpatialBackend`]
+//!   with [`SpatialStripObserver`] telemetry and optional strip-sink streaming.
 
 use crate::feature::{Feature, FeatureKind};
 use crate::featured_space::FeaturedSpace;
 use crate::grid::GridFloatCore;
-#[cfg(feature = "terrio-fs")]
-use crate::provider::DEFAULT_TERRIO_STRIP_ROWS;
-#[cfg(feature = "terrio-fs")]
-use crate::spatial::RasterStack;
-#[cfg(feature = "terrio-fs")]
+use crate::provider::DEFAULT_RASTER_STRIP_ROWS;
+use crate::spatial_backend::{InMemorySpatialBackend, SpatialBackend};
 use crate::telemetry::{NoopObserver, SpatialStripObserver, SpatialStripTelemetry};
 
 /// Output probability / suitability scale for Maxent spatial projection.
@@ -130,7 +127,6 @@ struct ProjectionPlan {
     col_map: Vec<usize>,
     lp_norm: f64,
     density_norm: f64,
-    #[cfg(feature = "terrio-fs")]
     exp_h: f64,
 }
 
@@ -263,7 +259,6 @@ impl ProjectionPlan {
             col_map,
             lp_norm: model.get_linear_predictor_normalizer(),
             density_norm: model.get_density_normalizer(),
-            #[cfg(feature = "terrio-fs")]
             exp_h: model.get_entropy().exp(),
         })
     }
@@ -290,7 +285,6 @@ impl ProjectionPlan {
         Ok(s)
     }
 
-    #[cfg(feature = "terrio-fs")]
     #[inline]
     fn eval_scale_java(&self, env_values: &[f64], scale: ProjectionScale) -> Result<f64, String> {
         let raw = self.eval_raw_java(env_values)?;
@@ -581,161 +575,66 @@ impl Projection {
     }
 
     // =========================================================================
-    // Pure-Rust `terrio` Streaming Row-Strip Projection (`MaxentRaster`)
+    // Streaming Row-Strip Projection over `SpatialBackend` (`MaxentRaster`)
     // =========================================================================
 
-    /// Stream-project a trained [`FeaturedSpace`] across a `terrio` [`RasterStack`]
+    /// Stream-project a trained [`FeaturedSpace`] across any [`SpatialBackend`]
     /// one row strip at a time in `"cloglog"`, `"logistic"`, or `"raw"` Java scale,
-    /// optionally writing the output directly to `.tif` or `.asc` via `terrio`.
-    #[cfg(feature = "terrio-fs")]
-    pub fn project_raster_stack(
+    /// returning an [`InMemorySpatialBackend`].
+    pub fn project_spatial_backend(
         model: &FeaturedSpace,
-        stack: &RasterStack,
+        backend: &dyn SpatialBackend,
         scale: ProjectionScale,
-        filename: Option<&str>,
-    ) -> Result<RasterStack, String> {
+    ) -> Result<InMemorySpatialBackend, String> {
         let mut noop = NoopObserver;
-        Self::project_raster_stack_with_observer(
+        Self::project_spatial_backend_with_observer(
             model,
-            stack,
+            backend,
             scale,
-            filename,
-            DEFAULT_TERRIO_STRIP_ROWS,
+            DEFAULT_RASTER_STRIP_ROWS,
             &mut noop,
-        )
+            None,
+        )?
+        .ok_or_else(|| "project_spatial_backend: expected in-memory output".to_string())
     }
 
-    /// Stream-project a trained [`FeaturedSpace`] across a [`RasterStack`] with custom
-    /// `strip_rows` window height and a zero-cost [`SpatialStripObserver`] progress hook.
-    #[cfg(feature = "terrio-fs")]
-    pub fn project_raster_stack_with_observer<O: SpatialStripObserver>(
+    /// Stream-project a trained [`FeaturedSpace`] across any [`SpatialBackend`] with
+    /// custom `strip_rows` window height, a zero-cost [`SpatialStripObserver`] hook,
+    /// and an optional `strip_sink(row_off, nrows, f32_values)` for out-of-core writing.
+    ///
+    /// When `strip_sink` is `Some`, each strip is evaluated into a bounded `f32` buffer
+    /// (`-9999.0_f32` for nodata) and passed to `strip_sink`, returning `Ok(None)`.
+    /// When `strip_sink` is `None`, returns `Ok(Some(InMemorySpatialBackend))`.
+    pub fn project_spatial_backend_with_observer<O: SpatialStripObserver>(
         model: &FeaturedSpace,
-        stack: &RasterStack,
+        backend: &dyn SpatialBackend,
         scale: ProjectionScale,
-        filename: Option<&str>,
         strip_rows: usize,
         observer: &mut O,
-    ) -> Result<RasterStack, String> {
-        if stack.nlyr() == 0 {
-            return Err("project_raster_stack: input raster stack has 0 layers".to_string());
+        mut strip_sink: Option<&mut dyn FnMut(usize, usize, &[f32]) -> Result<(), String>>,
+    ) -> Result<Option<InMemorySpatialBackend>, String> {
+        if backend.nlyrs() == 0 {
+            return Err("project_spatial_backend: input raster stack has 0 layers".to_string());
         }
-        let layer_names = stack.names();
+        let layer_names = backend.layer_names();
         let plan = ProjectionPlan::build(model, &layer_names, false, false)?;
 
-        let total_rows = stack.rows;
-        let cols = stack.cols;
+        let total_rows = backend.nrows();
+        let cols = backend.ncols();
         let chunk_rows = strip_rows.max(1);
         let scale_name = scale.as_str().to_string();
+        let nodata_f32: f32 = -9999.0_f32;
 
-        let is_tiff_stream = filename.is_some_and(|p| {
-            let lower = p.trim().to_ascii_lowercase();
-            lower.ends_with(".tif") || lower.ends_with(".tiff")
-        });
-
-        if is_tiff_stream {
-            let path = filename.unwrap().trim();
-            let nodata_f32: f32 = -9999.0_f32;
-            let header = stack.build_empty_header_f32(1, nodata_f32);
-            let write_opts = terrio::RasterWriteOptions {
-                driver: Some(terrio::formats::RasterDriver::GTiff),
-                compression: Some("DEFLATE".to_string()),
-                ..terrio::RasterWriteOptions::default()
-            };
-            let mut writer = terrio::GeoTiffWriter::create(path, &header, &write_opts)
-                .map_err(|e| format!("Failed creating GeoTIFF writer '{}': {}", path, e))?;
-
-            let mut env_values = vec![0.0_f64; plan.col_map.len()];
-            let mut strip_buf = vec![nodata_f32; chunk_rows.min(total_rows) * cols];
-            let mut row_off = 0usize;
-            let mut strip_idx = 0usize;
-
-            while row_off < total_rows {
-                let cur_rows = (total_rows - row_off).min(chunk_rows);
-                let strip_cells = cur_rows * cols;
-                let strip_col_major = match stack.read_row_strip_col_major(row_off, cur_rows) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        drop(writer);
-                        let _ = std::fs::remove_file(path);
-                        return Err(e);
-                    }
-                };
-                strip_buf.resize(strip_cells, nodata_f32);
-                strip_buf.fill(nodata_f32);
-
-                let mut valid_cells = 0usize;
-                let mut nodata_cells = 0usize;
-
-                for cell in 0..strip_cells {
-                    let mut has_nan = false;
-                    for (var_idx, &lyr_idx) in plan.col_map.iter().enumerate() {
-                        let v = strip_col_major[lyr_idx * strip_cells + cell];
-                        if !v.is_finite() {
-                            has_nan = true;
-                            break;
-                        }
-                        env_values[var_idx] = v;
-                    }
-                    if has_nan {
-                        nodata_cells += 1;
-                        continue;
-                    }
-                    match plan.eval_scale_java(&env_values, scale) {
-                        Ok(val) => {
-                            strip_buf[cell] = val as f32;
-                            valid_cells += 1;
-                        }
-                        Err(e) => {
-                            drop(writer);
-                            let _ = std::fs::remove_file(path);
-                            return Err(e);
-                        }
-                    }
-                }
-
-                let data = terrio::raster::RasterData::F32(std::mem::take(&mut strip_buf));
-                let write_res = writer.write_rows(&data, cur_rows, None);
-                if let terrio::raster::RasterData::F32(reused) = data {
-                    strip_buf = reused;
-                }
-                if let Err(e) = write_res {
-                    drop(writer);
-                    let _ = std::fs::remove_file(path);
-                    return Err(format!("Failed writing GeoTIFF strip to '{}': {}", path, e));
-                }
-
-                if observer.is_strip_enabled() {
-                    observer.on_strip(&SpatialStripTelemetry {
-                        strip_idx,
-                        row_off,
-                        nrows: cur_rows,
-                        total_rows,
-                        valid_cells,
-                        nodata_cells,
-                    });
-                    if observer.should_cancel_strip() {
-                        drop(writer);
-                        let _ = std::fs::remove_file(path);
-                        return Err(
-                            "project_raster_stack: cancelled by SpatialStripObserver".to_string(),
-                        );
-                    }
-                }
-
-                row_off += cur_rows;
-                strip_idx += 1;
-            }
-
-            writer
-                .finish()
-                .map_err(|e| format!("Failed finalizing GeoTIFF '{}': {}", path, e))?;
-
-            let mut disk_stack = RasterStack::open_files(&[path.to_string()])?;
-            let _ = disk_stack.set_names(vec![scale_name]);
-            return Ok(disk_stack);
-        }
-
-        let mut out_buf = vec![f64::NAN; total_rows * cols];
+        let mut out_buf = if strip_sink.is_none() {
+            vec![f64::NAN; total_rows * cols]
+        } else {
+            Vec::new()
+        };
+        let mut strip_f32 = if strip_sink.is_some() {
+            vec![nodata_f32; chunk_rows.min(total_rows) * cols]
+        } else {
+            Vec::new()
+        };
         let mut env_values = vec![0.0_f64; plan.col_map.len()];
 
         let mut row_off = 0usize;
@@ -743,8 +642,12 @@ impl Projection {
         while row_off < total_rows {
             let cur_rows = (total_rows - row_off).min(chunk_rows);
             let strip_cells = cur_rows * cols;
-            let strip_col_major = stack.read_row_strip_col_major(row_off, cur_rows)?;
-            let out_slice = &mut out_buf[row_off * cols..(row_off + cur_rows) * cols];
+            let strip_col_major = backend.read_row_strip_col_major(row_off, cur_rows)?;
+
+            if strip_sink.is_some() {
+                strip_f32.resize(strip_cells, nodata_f32);
+                strip_f32.fill(nodata_f32);
+            }
 
             let mut valid_cells = 0usize;
             let mut nodata_cells = 0usize;
@@ -763,8 +666,17 @@ impl Projection {
                     nodata_cells += 1;
                     continue;
                 }
-                out_slice[cell] = (plan.eval_scale_java(&env_values, scale)? as f32) as f64;
+                let val_f32 = plan.eval_scale_java(&env_values, scale)? as f32;
+                if strip_sink.is_some() {
+                    strip_f32[cell] = val_f32;
+                } else {
+                    out_buf[row_off * cols + cell] = val_f32 as f64;
+                }
                 valid_cells += 1;
+            }
+
+            if let Some(ref mut sink) = strip_sink {
+                sink(row_off, cur_rows, &strip_f32[..strip_cells])?;
             }
 
             if observer.is_strip_enabled() {
@@ -778,7 +690,7 @@ impl Projection {
                 });
                 if observer.should_cancel_strip() {
                     return Err(
-                        "project_raster_stack: cancelled by SpatialStripObserver".to_string()
+                        "project_spatial_backend: cancelled by SpatialStripObserver".to_string(),
                     );
                 }
             }
@@ -787,34 +699,30 @@ impl Projection {
             strip_idx += 1;
         }
 
-        let out_nodata = if stack.nodata.is_finite() {
-            stack.nodata
+        if strip_sink.is_some() {
+            return Ok(None);
+        }
+
+        let [x_min, _, y_min, _] = backend.extent();
+        let (dx, dy) = backend.resolution();
+        let out_nodata = if backend.nodata().is_finite() {
+            backend.nodata()
         } else {
             -9999.0
         };
-        let mem_stack = RasterStack::from_layers_row_major(
+        let mem_stack = InMemorySpatialBackend::from_layers_row_major(
             total_rows,
             cols,
-            stack.x_min,
-            stack.y_min,
-            stack.cell_size_x,
-            stack.cell_size_y,
+            x_min,
+            y_min,
+            dx,
+            dy,
             out_nodata,
-            &stack.crs_wkt,
-            vec![scale_name.clone()],
+            backend.crs_wkt(),
+            vec![scale_name],
             vec![out_buf],
         )?;
-
-        if let Some(path) = filename
-            && !path.is_empty()
-        {
-            mem_stack.write_to_file(path)?;
-            let mut disk_stack = RasterStack::open_files(&[path.to_string()])?;
-            let _ = disk_stack.set_names(vec![scale_name]);
-            return Ok(disk_stack);
-        }
-
-        Ok(mem_stack)
+        Ok(Some(mem_stack))
     }
 
     fn validate_grid_inputs(
@@ -843,11 +751,8 @@ mod tests {
     use crate::feature::{FeatureConfig, FeatureGenerator};
     use crate::grid::GridDim;
     use crate::sequential::{Sequential, SequentialParams};
-    #[cfg(feature = "terrio-fs")]
     use crate::telemetry::RecordingStripObserver;
     use std::sync::{Arc, RwLock};
-    #[cfg(feature = "terrio-fs")]
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn make_trained_space() -> (FeaturedSpace, GridFloatCore, GridFloatCore) {
         let dim = GridDim::new(3, 3, 0.0, 0.0, 1.0);
@@ -893,15 +798,14 @@ mod tests {
         let clog_swap = Projection::project_cloglog_java(&fs, &[&g1, &g0], &names_swapped).unwrap();
         assert_eq!(clog_orig.data, clog_swap.data);
 
-        #[cfg(feature = "terrio-fs")]
         {
-            // Build RasterStack with reversed layers + extra unused layer + 1 NaN cell
+            // Build InMemorySpatialBackend with reversed layers + extra unused layer + 1 NaN cell
             let mut b12: Vec<f64> = g1.data.iter().map(|&v| v as f64).collect();
             let b1: Vec<f64> = g0.data.iter().map(|&v| v as f64).collect();
             let extra = vec![42.0; 9];
             b12[4] = f64::NAN;
 
-            let stack = RasterStack::from_layers_row_major(
+            let stack = InMemorySpatialBackend::from_layers_row_major(
                 3,
                 3,
                 0.0,
@@ -916,40 +820,33 @@ mod tests {
             .unwrap();
 
             let mut obs = RecordingStripObserver::new();
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let tif_path = std::env::temp_dir()
-                .join(format!("maxentrust_proj_{}.tif", nanos))
-                .to_string_lossy()
-                .into_owned();
-
-            let out_stack = Projection::project_raster_stack_with_observer(
+            let mut streamed = Vec::new();
+            let none_out = Projection::project_spatial_backend_with_observer(
                 &fs,
                 &stack,
                 ProjectionScale::Cloglog,
-                Some(&tif_path),
                 1,
                 &mut obs,
+                Some(&mut |_row_off, _nrows, vals| {
+                    streamed.extend_from_slice(vals);
+                    Ok(())
+                }),
             )
             .unwrap();
+            assert!(none_out.is_none());
 
             assert_eq!(obs.frames.len(), 3);
             assert_eq!(obs.frames[0].valid_cells, 3);
             assert_eq!(obs.frames[1].valid_cells, 2);
             assert_eq!(obs.frames[1].nodata_cells, 1);
 
-            let vals = out_stack.read_row_strip_col_major(0, 3).unwrap();
-            assert!(vals[4].is_nan());
+            assert!((streamed[4] - (-9999.0_f32)).abs() < 1e-6);
             for idx in 0..9 {
                 if idx == 4 {
                     continue;
                 }
-                assert!((vals[idx] - (clog_orig.data[idx] as f64)).abs() < 1e-6);
+                assert!((streamed[idx] - clog_orig.data[idx]).abs() < 1e-6);
             }
-
-            let _ = std::fs::remove_file(&tif_path);
         }
     }
 }

@@ -47,10 +47,13 @@ absence/background locations and measuring the drop in ROC AUC. Results are
 normalised so that all importances sum to 100 percent (or \code{0} if total drop is \code{0}).
 }
 \examples{
-\dontrun{
-imp <- maxent_permutation_importance(
-  model, list(g1, g2), c("temp", "precip"),
-  pres_rows, pres_cols, abs_rows, abs_cols
+g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "temp")
+g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "precip")
+feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+maxent_permutation_importance(
+  fs, list(g1, g2), c("temp", "precip"),
+  c(2L, 2L, 2L), c(0L, 1L, 2L), c(0L, 0L, 1L), c(0L, 1L, 0L)
 )
-}
 }

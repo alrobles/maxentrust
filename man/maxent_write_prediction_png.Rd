@@ -54,8 +54,9 @@ low). Optionally overlays presence and test-point locations, and renders a
 small legend.
 }
 \examples{
-\dontrun{
-pred <- maxent_project_cloglog(model, list(g1, g2), c("bio1", "bio12"))
-maxent_write_prediction_png(pred, file.path(tempdir(), "prediction.png"))
-}
+g <- maxent_grid_from_matrix(matrix(seq(0.1, 0.9, length.out = 9), 3, 3), 0, 0, 1)
+tmp <- tempfile(fileext = ".png")
+maxent_write_prediction_png(g, tmp, width = 100L, height = 100L)
+file.exists(tmp)
+unlink(tmp)
 }

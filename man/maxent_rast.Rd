@@ -2,7 +2,7 @@
 % Please edit documentation in R/rast.R
 \name{maxent_rast}
 \alias{maxent_rast}
-\title{Create or Open a Pure-Rust GDAL-Free Raster Stack}
+\title{Create or Open a Raster Stack (\code{MaxentRaster})}
 \usage{
 maxent_rast(
   x,
@@ -16,7 +16,7 @@ maxent_rast(
 }
 \arguments{
 \item{x}{Character vector of raster file paths, a numeric \code{matrix}, a
-\code{MaxentRaster} object, or a \code{terra::SpatRaster}.}
+\code{MaxentRaster}, a \code{terrio_rast}, a \code{GridFloat}, or a \code{terra::SpatRaster}.}
 
 \item{xmin, ymin}{Numeric lower-left corner coordinates when \code{x} is a \code{matrix}.}
 
@@ -34,8 +34,14 @@ code such as \code{"EPSG:4326"}) when \code{x} is a \code{matrix}.}
 An external-pointer S3 object of class \code{"MaxentRaster"}.
 }
 \description{
-Constructs a \code{MaxentRaster} object backed by the pure-Rust \code{terrio} geospatial
-engine (zero \code{GDAL} or \code{PROJ} system dependencies). Accepts file paths
-(GeoTIFF, Cloud Optimized GeoTIFF, ESRI ASCII \code{.asc}, BIL, VRT), numeric
-matrices, or an existing \code{terra::SpatRaster} for seamless interoperability.
+Constructs a \code{MaxentRaster} object backed by pure-Rust \code{InMemorySpatialBackend}
+(with native ESRI ASCII \code{.asc} I/O) or lazy streaming over \code{terrio::terrio_rast}
+(or \code{terra::SpatRaster}). Accepts file paths (ESRI ASCII \code{.asc}, plus GeoTIFF /
+Cloud Optimized GeoTIFF / BIL / VRT when \code{terrio} or \code{terra} is installed),
+numeric matrices, \code{terrio_rast}, \code{GridFloat}, or \code{terra::SpatRaster}.
+}
+\examples{
+m <- matrix(1:6, nrow = 2, ncol = 3, byrow = TRUE)
+r <- maxent_rast(m, xmin = -100, ymin = 18, res = 0.5, names = "bio1")
+maxent_rast_info(r)$nrows
 }

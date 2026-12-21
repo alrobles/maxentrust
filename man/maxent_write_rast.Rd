@@ -2,7 +2,7 @@
 % Please edit documentation in R/rast.R
 \name{maxent_write_rast}
 \alias{maxent_write_rast}
-\title{Write a \code{MaxentRaster} to GeoTIFF or ESRI ASCII Grid}
+\title{Write a \code{MaxentRaster} to ESRI ASCII Grid or GeoTIFF}
 \usage{
 maxent_write_rast(r, filename)
 }
@@ -15,5 +15,12 @@ maxent_write_rast(r, filename)
 Invisibly returns normalized \code{filename}.
 }
 \description{
-Write a \code{MaxentRaster} to GeoTIFF or ESRI ASCII Grid
+Writes \code{.asc} natively in pure Rust, and \code{.tif} / \code{.tiff} (or other GDAL-free
+formats) via \code{terrio::tr_write_raster()} (or \code{terra::writeRaster()}).
+}
+\examples{
+r <- maxent_rast(matrix(1:4, 2, 2), xmin = 0, ymin = 0, res = 1, names = "v1")
+tmp <- tempfile(fileext = ".asc")
+maxent_write_rast(r, tmp)
+unlink(tmp)
 }

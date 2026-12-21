@@ -1,8 +1,5 @@
 //! Environmental layer metadata, ported 1:1 from `maxent/layer.hpp` (`Layer.java`).
 
-#[cfg(feature = "r-ffi")]
-use savvy::{OwnedListSexp, OwnedStringSexp, Sexp, savvy};
-
 /// Layer type constants matching Java Maxent `Layer.java` and `maxentcpp` `Layer::Type`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
@@ -79,21 +76,10 @@ pub fn extract_layer_name_from_path(path: &str) -> String {
 }
 
 /// Pure-Rust environmental layer metadata object.
-/// @noRd
-#[cfg(feature = "r-ffi")]
-#[savvy]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layer {
-    pub(crate) name: String,
-    pub(crate) layer_type: LayerType,
-}
-
-/// Pure-Rust environmental layer metadata object.
-#[cfg(not(feature = "r-ffi"))]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Layer {
-    pub(crate) name: String,
-    pub(crate) layer_type: LayerType,
+    pub name: String,
+    pub layer_type: LayerType,
 }
 
 impl Layer {
@@ -119,42 +105,6 @@ impl Layer {
     pub fn type_name(&self) -> &'static str {
         self.layer_type.as_str()
     }
-}
-
-#[cfg(feature = "r-ffi")]
-#[savvy]
-impl Layer {
-    pub fn create(name: &str, type_str: &str) -> savvy::Result<Self> {
-        Ok(Self {
-            name: name.to_string(),
-            layer_type: LayerType::parse_str(type_str),
-        })
-    }
-
-    pub fn info(&self) -> savvy::Result<Sexp> {
-        let mut out = OwnedListSexp::new(2, true)?;
-
-        let mut nm = OwnedStringSexp::new(1)?;
-        nm.set_elt(0, &self.name)?;
-        out.set_name_and_value(0, "name", nm)?;
-
-        let mut tp = OwnedStringSexp::new(1)?;
-        tp.set_elt(0, self.type_name())?;
-        out.set_name_and_value(1, "type", tp)?;
-
-        Ok(out.into())
-    }
-}
-
-/// Internal FFI helper for `layer_name_from_path`.
-/// @noRd
-#[cfg(feature = "r-ffi")]
-#[savvy]
-pub fn rust_layer_name_from_path(path: &str) -> savvy::Result<Sexp> {
-    let name = extract_layer_name_from_path(path);
-    let mut out = OwnedStringSexp::new(1)?;
-    out.set_elt(0, &name)?;
-    Ok(out.into())
 }
 
 #[cfg(test)]

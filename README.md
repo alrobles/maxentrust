@@ -1,11 +1,11 @@
 # maxentrust
 
-> Pure-Rust implementation of Maximum Entropy (Maxent 3.4.4) species distribution modeling for R via [`savvy`](https://github.com/yutannihilation/savvy) + GDAL-free geospatial raster I/O via [`terrio`](https://terrio.dev/rust/), with 100% 1:1 API parity with `maxentcpp`.
+> Pure-Rust implementation of Maximum Entropy (Maxent 3.4.4) species distribution modeling for R via [`savvy`](https://github.com/yutannihilation/savvy), with 1:1 API parity with `maxentcpp` and seamless GDAL-free geospatial raster/vector delegation to [`terrio`](https://github.com/opengeos/terrio).
 
 ## Highlights
 
-- **100% Pure-Rust Engine (`savvy` + `terrio` + `rayon`)**: Zero `Rcpp`, zero `RcppEigen`, zero `GDAL`, zero `PROJ`, and zero external C/C++ system libraries required (`1.68x–1.91x` faster single-threaded fitting and `4.22x–4.40x` faster spatial projection than `maxentcpp`).
-- **Native `MaxentRaster` (`maxent_rast()`) & Out-of-Core Streaming**: Multi-layer lazy and in-memory raster stack supporting GeoTIFF, BigTIFF, Cloud Optimized GeoTIFF (COG), ESRI ASCII Grid (`.asc`), BIL/ENVI, VRT, Soberon-Peterson polygon accessible-area (`M`) masking (`maxent_rast_mask()`), instant COG overview previews (`maxent_rast_preview()`), spatial cropping (`maxent_rast_crop()`), CRS warping (`maxent_rast_warp()`), CRS-aware coordinate extraction (`maxent_rast_extract()`), and true out-of-core `f32` strip-to-GeoTIFF projection (`maxent_project_rast()`).
+- **Lightweight Pure-Rust Engine (`savvy` + `rayon`)**: Zero `Rcpp`, zero `RcppEigen`, zero `GDAL`, zero `PROJ`, and zero external C/C++ system libraries required (`1.68x–1.91x` faster single-threaded fitting and `4.22x–4.40x` faster spatial projection than `maxentcpp`), with `vendor.tar.xz` `< 1 MB` for CRAN offline builds.
+- **Native `MaxentRaster` & `Package: terrio` Integration**: Accepts `terrio::tr_raster()` (`terrio_rast`), `terrio::tr_vector()` (`terrio_vect`), native ESRI ASCII `.asc` grids, `terra::SpatRaster`, and `GridFloat` objects across `maxent_rast()`, `maxent_rast_mask()`, `maxent_rast_crop()`, `maxent_rast_warp()`, `maxent_rast_extract()`, `maxent_rast_preview()`, `maxent_project_rast()`, and `maxent_spatial_cv()`.
 - **Ecological Rigor & Transparent `saveRDS()` Persistence**: Spherical $\cos(\varphi)$ cell-area quadrature weights (`maxent_cos_lat_weights()`, `area_weights = TRUE`), physiological prior log-offsets (`maxent_set_prior_offsets()`), versioned `RAWSXP` model serialization (`saveRDS()` / `readRDS()` works out-of-the-box on fitted models), and proper presence-only metrics (`maxent_ipp_loglik()`, `maxent_partial_roc()`, `maxent_tss()`).
 - **Sub-Second Warm-Started Paths & Nested Spatial-Block `ENMeval`**: Scoped CRAN-safe `rayon` engine (`maxent_regularization_path()`, `maxent_spatial_blocks()`, `maxent_spatial_cv()`, `maxent_enmeval()`) sharing immutable `Arc` feature matrices across folds and threads — fitting and evaluating a 144-model hyperparameter grid in **`0.127 s`** on 4 threads (**`0.555 s`** single-threaded).
 - **100% 161-Symbol Drop-In Parity with `maxentcpp` (184 Total Exports)**: Exports all 161 functions of `maxentcpp` v1.0.0 + 12 native `terrio` spatial functions + 11 `v0.2`/`v0.3` ecological rigor, persistence, and spatial CV functions, validated to $\max |\Delta\lambda| \approx 4 \times 10^{-14}$ against `maxentcpp` and $< 10^{-6}$ against Java Maxent 3.4.4 golden optimization trajectories.
@@ -13,7 +13,7 @@
 
 ## Installation
 
-Requires R (>= 4.1.0) and a standard Rust toolchain (`cargo` and `rustc >= 1.90.0`):
+Requires R (>= 4.1.0) and a standard Rust toolchain (`cargo` and `rustc >= 1.88.0`):
 
 ```r
 # From local source or GitHub:

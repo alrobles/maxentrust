@@ -62,12 +62,17 @@
 #' @return Invisibly returns a named list of file paths written.
 #' @export
 #' @examples
-#' \dontrun{
-#' maxent_plot_response_curves(
-#'   model, list(g1, g2), c("bio1", "bio12"),
-#'   output_dir = tempdir(), species = "Sp1"
+#' g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "bio1")
+#' g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "bio12")
+#' feats <- maxent_generate_features(list(bio1 = 1:9, bio12 = 9:1), "linear")
+#' fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+#' maxent_fit(fs, max_iter = 20L)
+#' out_dir <- tempfile("mx_rc_")
+#' paths <- maxent_plot_response_curves(
+#'   fs, list(g1, g2), c("bio1", "bio12"),
+#'   output_dir = out_dir, species = "Sp1", n_steps = 10L
 #' )
-#' }
+#' unlink(out_dir, recursive = TRUE)
 maxent_plot_response_curves <- function(model,
                                         env_grids,
                                         feature_names,
@@ -172,12 +177,12 @@ maxent_plot_response_curves <- function(model,
 #' @return Invisibly returns the path to the PNG file.
 #' @export
 #' @examples
-#' \dontrun{
-#' maxent_plot_variable_importance(
-#'   contrib, perm_imp,
-#'   species = "Sp1", output_dir = tempdir()
-#' )
-#' }
+#' contrib <- data.frame(name = c("bio1", "bio12"), contribution = c(70, 30))
+#' perm_imp <- data.frame(name = c("bio1", "bio12"), permutation_importance = c(65, 35))
+#' out_dir <- tempfile("mx_vi_")
+#' p <- maxent_plot_variable_importance(contrib, perm_imp, species = "Sp1", output_dir = out_dir)
+#' file.exists(p)
+#' unlink(out_dir, recursive = TRUE)
 maxent_plot_variable_importance <- function(contributions_df,
                                             perm_imp_df,
                                             species,

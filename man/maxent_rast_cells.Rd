@@ -2,7 +2,7 @@
 % Please edit documentation in R/rast.R
 \name{maxent_rast_cells}
 \alias{maxent_rast_cells}
-\title{Query 1-Based Cell Indices on a \code{MaxentRaster} Without \code{terra}}
+\title{Query 1-Based Cell Indices on a \code{MaxentRaster}}
 \usage{
 maxent_rast_cells(r, xy = NULL, valid_only = FALSE)
 }
@@ -18,10 +18,9 @@ on \code{NA}/NODATA cells also return \code{NA_integer_} (default \code{FALSE}).
 Integer vector of 1-based cell indices.
 }
 \description{
-When \code{xy} is \code{NULL}, returns an integer vector of 1-based row-major cell
-indices (\verb{1 .. nrows * ncols}) for all cells with valid finite (non-\code{NA} /
-non-\code{NaN}) values across all layers (analogous to \code{terra::cells(r)}).
-When \code{xy} is a two-column coordinate matrix or \code{data.frame}, returns the
-1-based cell index for each \verb{(x, y)} point (\code{NA_integer_} if out of bounds,
-analogous to \code{terra::cellFromXY(r, xy)}).
+Query 1-Based Cell Indices on a \code{MaxentRaster}
+}
+\examples{
+r <- maxent_rast(matrix(c(1, NA, 3, 4), 2, 2, byrow = TRUE), xmin = 0, ymin = 0, res = 1)
+maxent_rast_cells(r)
 }

@@ -643,12 +643,16 @@ maxent_project_rast <- function(model,
   scale <- match.arg(scale)
   fs_ptr <- .resolve_model_ptr(model)
   mr <- maxent_rast(rast)
-  out_path <- if (is.null(filename)) {
-    ""
-  } else {
-    path.expand(as.character(filename)[1L])
+  if (is.null(filename) || !nzchar(trimws(as.character(filename)[1L]))) {
+    return(ffi_project_rast_memory(fs_ptr, mr, scale))
   }
-  ffi_project_terrio_rast(fs_ptr, mr, scale, out_path)
+  out_path <- path.expand(as.character(filename)[1L])
+  if (grepl("\\.asc$", out_path, ignore.case = TRUE)) {
+    out_mem <- ffi_project_rast_memory(fs_ptr, mr, scale)
+    out_mem$write_asc(out_path)
+    return(maxent_rast(out_path)$with_names(scale))
+  }
+  .maxent_project_rast_to_disk(fs_ptr, mr, scale, out_path)$with_names(scale)
 }
 
 #' Project Model onto Grids (Raw Output, Deprecated)

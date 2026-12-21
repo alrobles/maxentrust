@@ -40,6 +40,10 @@ lonlat_to_mercator <- function(lon, lat) {
 }
 
 test_that("LazyRaster handle cache reuses file reader and supports tile-sorted CRS extraction", {
+  skip_if(
+    !requireNamespace("terrio", quietly = TRUE) && !requireNamespace("terra", quietly = TRUE),
+    "Requires terrio or terra for GeoTIFF I/O and CRS transforms"
+  )
   r_mem <- build_v02a_env_rasters(n_rows = 160L, n_cols = 140L)
   tif1 <- tempfile(fileext = ".tif")
   tif2 <- tempfile(fileext = ".tif")
@@ -75,6 +79,10 @@ test_that("LazyRaster handle cache reuses file reader and supports tile-sorted C
 })
 
 test_that("Out-of-core f32 GeoTIFF row-strip projection matches in-memory projection", {
+  skip_if(
+    !requireNamespace("terrio", quietly = TRUE) && !requireNamespace("terra", quietly = TRUE),
+    "Requires terrio or terra for GeoTIFF I/O"
+  )
   # >256 rows exercises multi-strip GeoTiffWriter streaming (DEFAULT_TERRIO_STRIP_ROWS = 256)
   r_mem <- build_v02a_env_rasters(n_rows = 310L, n_cols = 40L)
   env_b1 <- tempfile(pattern = "bio1_", fileext = ".tif")
@@ -142,6 +150,10 @@ test_that("Out-of-core f32 GeoTIFF row-strip projection matches in-memory projec
 })
 
 test_that("maxent_rast_mask clips and masks accessible area M from WKT, GeoJSON, files, and cross-CRS", {
+  skip_if(
+    !requireNamespace("terrio", quietly = TRUE) && !requireNamespace("terra", quietly = TRUE),
+    "Requires terrio or terra for vector masking"
+  )
   r_mem <- build_v02a_env_rasters(n_rows = 40L, n_cols = 50L)
   tif_path <- tempfile(fileext = ".tif")
   geojson_path <- tempfile(fileext = ".geojson")
@@ -220,6 +232,10 @@ test_that("maxent_rast_mask clips and masks accessible area M from WKT, GeoJSON,
 })
 
 test_that("maxent_rast_preview generates aspect-preserving overview thumbnails", {
+  skip_if(
+    !requireNamespace("terrio", quietly = TRUE) && !requireNamespace("terra", quietly = TRUE),
+    "Requires terrio or terra for GeoTIFF I/O"
+  )
   r_mem <- build_v02a_env_rasters(n_rows = 120L, n_cols = 240L)
   tif_path <- tempfile(fileext = ".tif")
   on.exit(unlink(tif_path), add = TRUE)

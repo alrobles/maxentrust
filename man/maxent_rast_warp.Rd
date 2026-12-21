@@ -2,7 +2,7 @@
 % Please edit documentation in R/rast.R
 \name{maxent_rast_warp}
 \alias{maxent_rast_warp}
-\title{Reproject and Resample a \code{MaxentRaster} via Pure-Rust \code{terrio}}
+\title{Reproject and Resample a \code{MaxentRaster}}
 \usage{
 maxent_rast_warp(r, crs, res = NULL, method = "bilinear")
 }
@@ -13,8 +13,7 @@ maxent_rast_warp(r, crs, res = NULL, method = "bilinear")
 or WKT).}
 
 \item{res}{Optional numeric scalar or length-2 vector \code{c(dx, dy)} of target
-resolution in target CRS units. If \code{NULL} (default), resolution is chosen
-automatically.}
+resolution in target CRS units.}
 
 \item{method}{Resampling kernel: \code{"bilinear"} (default), \code{"nearest"} /
 \code{"near"}, \code{"cubic"}, \code{"cubicspline"}, \code{"lanczos"}, \code{"average"}, \code{"mode"},
@@ -25,6 +24,13 @@ A warped \code{MaxentRaster} object.
 }
 \description{
 Warps a \code{MaxentRaster} to a target coordinate reference system (\code{crs}) and
-optional output resolution (\code{res}) using \verb{terrio::ops::warp::warp} and
-\verb{terrio::crs::SpatialRef::parse} with zero \code{GDAL} or \code{PROJ} system libraries.
+optional output resolution (\code{res}) using \code{terrio::tr_warp()} (or
+\code{terra::project()} fallback).
+}
+\examples{
+if (requireNamespace("terrio", quietly = TRUE)) {
+  r <- maxent_rast(matrix(1:16, 4, 4), xmin = -105, ymin = 19, res = 0.25, crs = "EPSG:4326")
+  rw <- maxent_rast_warp(r, "EPSG:3857", res = 25000)
+  maxent_rast_info(rw)$res
+}
 }

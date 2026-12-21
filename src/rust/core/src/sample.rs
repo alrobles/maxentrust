@@ -2,37 +2,18 @@
 
 use std::collections::HashMap;
 
-#[cfg(feature = "r-ffi")]
-use savvy::{OwnedIntegerSexp, OwnedListSexp, OwnedRealSexp, OwnedStringSexp, Sexp, savvy};
-
 use crate::grid::GridDim;
 
 /// Species occurrence sample point with coordinates, grid indices, and feature map.
-/// @noRd
-#[cfg(feature = "r-ffi")]
-#[savvy]
 #[derive(Debug, Clone)]
 pub struct Sample {
-    pub(crate) point: i32,
-    pub(crate) row: i32,
-    pub(crate) col: i32,
-    pub(crate) lat: f64,
-    pub(crate) lon: f64,
-    pub(crate) name: String,
-    pub(crate) feature_map: HashMap<String, f64>,
-}
-
-/// Species occurrence sample point with coordinates, grid indices, and feature map.
-#[cfg(not(feature = "r-ffi"))]
-#[derive(Debug, Clone)]
-pub struct Sample {
-    pub(crate) point: i32,
-    pub(crate) row: i32,
-    pub(crate) col: i32,
-    pub(crate) lat: f64,
-    pub(crate) lon: f64,
-    pub(crate) name: String,
-    pub(crate) feature_map: HashMap<String, f64>,
+    pub point: i32,
+    pub row: i32,
+    pub col: i32,
+    pub lat: f64,
+    pub lon: f64,
+    pub name: String,
+    pub feature_map: HashMap<String, f64>,
 }
 
 impl Sample {
@@ -120,62 +101,6 @@ impl Sample {
 
     pub fn name(&self) -> &str {
         &self.name
-    }
-}
-
-#[cfg(feature = "r-ffi")]
-#[savvy]
-impl Sample {
-    pub fn create(
-        point: i32,
-        row: i32,
-        col: i32,
-        lat: f64,
-        lon: f64,
-        name: &str,
-    ) -> savvy::Result<Self> {
-        Ok(Self::new_internal(point, row, col, lat, lon, name))
-    }
-
-    pub fn info(&self) -> savvy::Result<Sexp> {
-        let mut out = OwnedListSexp::new(6, true)?;
-
-        let mut pt = OwnedIntegerSexp::new(1)?;
-        pt[0] = self.point;
-        out.set_name_and_value(0, "point", pt)?;
-
-        let mut r = OwnedIntegerSexp::new(1)?;
-        r[0] = self.row;
-        out.set_name_and_value(1, "row", r)?;
-
-        let mut c = OwnedIntegerSexp::new(1)?;
-        c[0] = self.col;
-        out.set_name_and_value(2, "col", c)?;
-
-        let mut lat = OwnedRealSexp::new(1)?;
-        lat[0] = self.lat;
-        out.set_name_and_value(3, "lat", lat)?;
-
-        let mut lon = OwnedRealSexp::new(1)?;
-        lon[0] = self.lon;
-        out.set_name_and_value(4, "lon", lon)?;
-
-        let mut nm = OwnedStringSexp::new(1)?;
-        nm.set_elt(0, &self.name)?;
-        out.set_name_and_value(5, "name", nm)?;
-
-        Ok(out.into())
-    }
-
-    pub fn set_feature(&mut self, feature_name: &str, value: f64) -> savvy::Result<()> {
-        self.set_feature_val(feature_name, value);
-        Ok(())
-    }
-
-    pub fn get_feature(&self, feature_name: &str, default_val: f64) -> savvy::Result<Sexp> {
-        let mut out = OwnedRealSexp::new(1)?;
-        out[0] = self.get_feature_or(feature_name, default_val);
-        Ok(out.into())
     }
 }
 

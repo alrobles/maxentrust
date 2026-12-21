@@ -24,10 +24,11 @@
 #' @return Invisibly returns `filename`.
 #' @export
 #' @examples
-#' \dontrun{
-#' pred <- maxent_project_cloglog(model, list(g1, g2), c("bio1", "bio12"))
-#' maxent_write_prediction_png(pred, file.path(tempdir(), "prediction.png"))
-#' }
+#' g <- maxent_grid_from_matrix(matrix(seq(0.1, 0.9, length.out = 9), 3, 3), 0, 0, 1)
+#' tmp <- tempfile(fileext = ".png")
+#' maxent_write_prediction_png(g, tmp, width = 100L, height = 100L)
+#' file.exists(tmp)
+#' unlink(tmp)
 maxent_write_prediction_png <- function(grid,
                                         filename,
                                         presence_rows = NULL,
@@ -38,7 +39,7 @@ maxent_write_prediction_png <- function(grid,
                                         legend = TRUE,
                                         width = 800L,
                                         height = 600L) {
-  if (inherits(grid, "MaxentRaster") || inherits(grid, "SpatRaster")) {
+  if (inherits(grid, "MaxentRaster") || inherits(grid, "terrio_rast") || inherits(grid, "SpatRaster")) {
     grid <- maxent_grid_from_terra(grid)
   }
 
@@ -212,13 +213,18 @@ maxent_write_prediction_png <- function(grid,
 #' @return Invisibly returns the path to the written CSV file.
 #' @export
 #' @examples
-#' \dontrun{
-#' maxent_write_omission_csv(
-#'   model, list(g1, g2), c("bio1", "bio12"),
-#'   pres_rows, pres_cols,
-#'   output_dir = tempdir(), species = "Sp1"
+#' g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "bio1")
+#' g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "bio12")
+#' feats <- maxent_generate_features(list(bio1 = 1:9, bio12 = 9:1), "linear")
+#' fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+#' maxent_fit(fs, max_iter = 20L)
+#' out_dir <- tempfile("mx_om_")
+#' p <- maxent_write_omission_csv(
+#'   fs, list(g1, g2), c("bio1", "bio12"),
+#'   c(2L, 2L, 2L), c(0L, 1L, 2L), output_dir = out_dir, species = "Sp1"
 #' )
-#' }
+#' file.exists(p)
+#' unlink(out_dir, recursive = TRUE)
 maxent_write_omission_csv <- function(model,
                                       env_grids,
                                       feature_names,
@@ -405,13 +411,18 @@ maxent_write_omission_csv <- function(model,
 #' @return Invisibly returns the path to the written CSV.
 #' @export
 #' @examples
-#' \dontrun{
-#' maxent_write_sample_predictions(
-#'   model, list(g1, g2), c("bio1", "bio12"),
-#'   pres_rows, pres_cols,
-#'   output_dir = tempdir(), species = "Sp1"
+#' g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "bio1")
+#' g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "bio12")
+#' feats <- maxent_generate_features(list(bio1 = 1:9, bio12 = 9:1), "linear")
+#' fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+#' maxent_fit(fs, max_iter = 20L)
+#' out_dir <- tempfile("mx_sp_")
+#' p <- maxent_write_sample_predictions(
+#'   fs, list(g1, g2), c("bio1", "bio12"),
+#'   c(2L, 2L, 2L), c(0L, 1L, 2L), output_dir = out_dir, species = "Sp1"
 #' )
-#' }
+#' file.exists(p)
+#' unlink(out_dir, recursive = TRUE)
 maxent_write_sample_predictions <- function(model,
                                             env_grids,
                                             feature_names,
@@ -509,14 +520,16 @@ maxent_write_sample_predictions <- function(model,
 #' @return Invisibly returns `results_file`.
 #' @export
 #' @examples
-#' \dontrun{
+#' tmp <- tempfile(fileext = ".csv")
+#' contrib <- data.frame(name = c("bio1", "bio12"), contribution = c(70, 30))
+#' perm_imp <- data.frame(name = c("bio1", "bio12"), permutation_importance = c(65, 35))
 #' maxent_append_results_csv(
-#'   file.path(output_dir, "maxentResults.csv"),
-#'   species = "Sp1", n_training = 50L, training_gain = 1.23,
+#'   tmp, species = "Sp1", n_training = 50L, training_gain = 1.23,
 #'   training_auc = 0.95, entropy = 6.7,
 #'   contributions_df = contrib, perm_imp_df = perm_imp
 #' )
-#' }
+#' file.exists(tmp)
+#' unlink(tmp)
 maxent_append_results_csv <- function(results_file,
                                       species,
                                       n_training,

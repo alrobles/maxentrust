@@ -1,6 +1,7 @@
-//! R FFI layer powered by `savvy` (gated behind Cargo feature `r-ffi`).
+//! R FFI layer powered by `savvy`.
 
-use crate::*;
+use maxentrust::*;
+use maxentrust::{grid, importance, parallel_cv, response_curve};
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -11,414 +12,9 @@ use savvy::{
     OwnedIntegerSexp, OwnedListSexp, OwnedLogicalSexp, OwnedRawSexp, OwnedRealSexp,
     OwnedStringSexp, RawSexp, RealSexp, Sexp, StringSexp, savvy,
 };
-#[cfg(feature = "terrio-fs")]
-use spatial::RasterStack;
 
-/// Pure-Rust GDAL-free multi-layer raster stack backed by `terrio`.
-/// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-pub struct MaxentRaster {
-    pub(crate) inner: Arc<RasterStack>,
-}
-
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-impl MaxentRaster {
-    /// Open one or more raster files (GeoTIFF, COG, ESRI ASCII `.asc`, etc.) via `terrio`.
-    pub fn open(paths: StringSexp) -> savvy::Result<Self> {
-        let vec_paths: Vec<String> = paths.iter().map(|s| s.to_string()).collect();
-        let inner = RasterStack::open_files(&vec_paths).map_err(savvy::Error::new)?;
-        Ok(Self {
-            inner: Arc::new(inner),
-        })
-    }
-
-    /// Open specific 1-based bands from one or more aligned raster files via `terrio`,
-    /// preserving exact band order, duplicates, and requested layer names.
-    pub fn open_bands(
-        paths: StringSexp,
-        bands_1based: IntegerSexp,
-        names: StringSexp,
-    ) -> savvy::Result<Self> {
-        let vec_paths: Vec<String> = paths.iter().map(|s| s.to_string()).collect();
-        let mut vec_bands: Vec<usize> = Vec::with_capacity(bands_1based.len());
-        for &b in bands_1based.as_slice() {
-            if b.is_na() || b < 1 {
-                return Err(savvy::Error::new("bands_1based must contain positive integers >= 1"));
-            }
-            vec_bands.push(b as usize);
-        }
-        let vec_names: Vec<String> = names.iter().map(|s| s.to_string()).collect();
-        let inner =
-            RasterStack::open_bands(&vec_paths, &vec_bands, &vec_names).map_err(savvy::Error::new)?;
-        Ok(Self {
-            inner: Arc::new(inner),
-        })
-    }
-
-    /// Override layer names in-place (copy-on-write over `Arc<RasterStack>`).
-    pub fn set_names(&mut self, names: StringSexp) -> savvy::Result<()> {
-        let vec_names: Vec<String> = names.iter().map(|s| s.to_string()).collect();
-        Arc::make_mut(&mut self.inner)
-            .set_names(vec_names)
-            .map_err(savvy::Error::new)
-    }
-
-    /// Return a new `MaxentRaster` sharing underlying lazy/memory data with updated layer names.
-    pub fn with_names(&self, names: StringSexp) -> savvy::Result<Self> {
-        let vec_names: Vec<String> = names.iter().map(|s| s.to_string()).collect();
-        let mut cloned = (*self.inner).clone();
-        cloned.set_names(vec_names).map_err(savvy::Error::new)?;
-        Ok(Self {
-            inner: Arc::new(cloned),
-        })
-    }
-
-    /// Construct an in-memory `MaxentRaster` from a column-major `(ncells x nlayers)` matrix
-    /// ordered row-major per layer (matching `terra::values(r, mat = TRUE)`).
-    #[allow(clippy::too_many_arguments)]
-    pub fn from_cells_matrix(
-        values: RealSexp,
-        rows: i32,
-        cols: i32,
-        nlyrs: i32,
-        x_min: f64,
-        y_min: f64,
-        cell_size_x: f64,
-        cell_size_y: f64,
-        nodata: f64,
-        crs_wkt: &str,
-        names: StringSexp,
-    ) -> savvy::Result<Self> {
-        use savvy::NotAvailableValue;
-
-        if rows <= 0 || cols <= 0 || nlyrs <= 0 {
-            return Err(savvy::Error::new("rows, cols, and nlyrs must be > 0"));
-        }
-        let r = rows as usize;
-        let c = cols as usize;
-        let k = nlyrs as usize;
-        let ncells = r * c;
-        let slice = values.as_slice();
-        if slice.len() != ncells * k {
-            return Err(savvy::Error::new(format!(
-                "values length ({}) does not match rows * cols * nlyrs ({})",
-                slice.len(),
-                ncells * k
-            )));
-        }
-
-        let name_vec: Vec<String> = names.iter().map(|s| s.to_string()).collect();
-        let mut buffers = Vec::with_capacity(k);
-        for j in 0..k {
-            let col_slice = &slice[j * ncells..(j + 1) * ncells];
-            let buf: Vec<f64> = col_slice
-                .iter()
-                .map(|&v| if v.is_na() || v.is_nan() { f64::NAN } else { v })
-                .collect();
-            buffers.push(buf);
-        }
-
-        let inner = RasterStack::from_layers_row_major(
-            r,
-            c,
-            x_min,
-            y_min,
-            cell_size_x,
-            cell_size_y,
-            nodata,
-            crs_wkt,
-            name_vec,
-            buffers,
-        )
-        .map_err(savvy::Error::new)?;
-
-        Ok(Self {
-            inner: Arc::new(inner),
-        })
-    }
-
-    /// Return raster geometry and metadata as a named R list.
-    pub fn info(&self) -> savvy::Result<Sexp> {
-        let mut out = OwnedListSexp::new(11, true)?;
-
-        let mut nrows = OwnedIntegerSexp::new(1)?;
-        nrows[0] = self.inner.rows as i32;
-        out.set_name_and_value(0, "nrows", nrows)?;
-
-        let mut ncols = OwnedIntegerSexp::new(1)?;
-        ncols[0] = self.inner.cols as i32;
-        out.set_name_and_value(1, "ncols", ncols)?;
-
-        let mut nlyrs = OwnedIntegerSexp::new(1)?;
-        nlyrs[0] = self.inner.nlyr() as i32;
-        out.set_name_and_value(2, "nlyrs", nlyrs)?;
-
-        let mut xmin = OwnedRealSexp::new(1)?;
-        xmin[0] = self.inner.x_min;
-        out.set_name_and_value(3, "xmin", xmin)?;
-
-        let mut xmax = OwnedRealSexp::new(1)?;
-        xmax[0] = self.inner.x_max();
-        out.set_name_and_value(4, "xmax", xmax)?;
-
-        let mut ymin = OwnedRealSexp::new(1)?;
-        ymin[0] = self.inner.y_min;
-        out.set_name_and_value(5, "ymin", ymin)?;
-
-        let mut ymax = OwnedRealSexp::new(1)?;
-        ymax[0] = self.inner.y_max();
-        out.set_name_and_value(6, "ymax", ymax)?;
-
-        let mut res = OwnedRealSexp::new(2)?;
-        res[0] = self.inner.cell_size_x;
-        res[1] = self.inner.cell_size_y;
-        out.set_name_and_value(7, "res", res)?;
-
-        let mut nodata = OwnedRealSexp::new(1)?;
-        nodata[0] = self.inner.nodata;
-        out.set_name_and_value(8, "nodata", nodata)?;
-
-        let mut crs = OwnedStringSexp::new(1)?;
-        crs.set_elt(0, &self.inner.crs_wkt)?;
-        out.set_name_and_value(9, "crs", crs)?;
-
-        let layer_names = self.inner.names();
-        let mut names_sexp = OwnedStringSexp::new(layer_names.len())?;
-        for (i, nm) in layer_names.iter().enumerate() {
-            names_sexp.set_elt(i, nm)?;
-        }
-        out.set_name_and_value(10, "names", names_sexp)?;
-
-        Ok(out.into())
-    }
-
-    /// Read a row strip (`0`-based `row_off`, `nrows` rows) as an R numeric matrix
-    /// `(nrows * ncols) x nlyrs` with `NA_real_` for nodata cells.
-    pub fn read_rows(&self, row_off: i32, nrows: i32) -> savvy::Result<Sexp> {
-        if row_off < 0 || nrows <= 0 {
-            return Err(savvy::Error::new("row_off must be >= 0 and nrows > 0"));
-        }
-        let raw = self
-            .inner
-            .read_row_strip_col_major(row_off as usize, nrows as usize)
-            .map_err(savvy::Error::new)?;
-        let strip_cells = (nrows as usize) * self.inner.cols;
-        let nlyr = self.inner.nlyr();
-
-        let mut out = OwnedRealSexp::new(raw.len())?;
-        for (i, &v) in raw.iter().enumerate() {
-            if v.is_nan() {
-                out.set_na(i)?;
-            } else {
-                out[i] = v;
-            }
-        }
-        out.set_dim(&[strip_cells as i32, nlyr as i32])?;
-        Ok(out.into())
-    }
-
-    /// Extract values at `(x, y)` coordinates across all layers as an `(n_points x nlyrs)` matrix.
-    pub fn extract_xy(&self, x: RealSexp, y: RealSexp) -> savvy::Result<Sexp> {
-        let raw = self
-            .inner
-            .extract_xy_col_major(x.as_slice(), y.as_slice())
-            .map_err(savvy::Error::new)?;
-        let npts = x.len();
-        let nlyr = self.inner.nlyr();
-
-        let mut out = OwnedRealSexp::new(raw.len())?;
-        for (i, &v) in raw.iter().enumerate() {
-            if v.is_nan() {
-                out.set_na(i)?;
-            } else {
-                out[i] = v;
-            }
-        }
-        out.set_dim(&[npts as i32, nlyr as i32])?;
-        Ok(out.into())
-    }
-
-    /// Write raster stack to GeoTIFF (`.tif`) or single-layer ESRI ASCII Grid (`.asc`).
-    pub fn write(&self, path: &str) -> savvy::Result<()> {
-        self.inner.write_to_file(path).map_err(savvy::Error::new)
-    }
-
-    /// Crop raster stack to `[xmin, xmax] x [ymin, ymax]` in pure Rust.
-    pub fn crop(&self, xmin: f64, xmax: f64, ymin: f64, ymax: f64) -> savvy::Result<Self> {
-        let inner = self
-            .inner
-            .crop(xmin, xmax, ymin, ymax)
-            .map_err(savvy::Error::new)?;
-        Ok(Self {
-            inner: Arc::new(inner),
-        })
-    }
-
-    /// Reproject / resample raster stack via pure-Rust `terrio::ops::warp::warp`.
-    /// Pass `res_x <= 0.0` or `res_y <= 0.0` for automatic output resolution.
-    pub fn warp(
-        &self,
-        target_crs: &str,
-        res_x: f64,
-        res_y: f64,
-        method: &str,
-    ) -> savvy::Result<Self> {
-        use savvy::NotAvailableValue;
-        let res = if res_x.is_na()
-            || res_y.is_na()
-            || !res_x.is_finite()
-            || !res_y.is_finite()
-            || res_x <= 0.0
-            || res_y <= 0.0
-        {
-            None
-        } else {
-            Some((res_x, res_y))
-        };
-        let inner = self
-            .inner
-            .warp(target_crs, res, method)
-            .map_err(savvy::Error::new)?;
-        Ok(Self {
-            inner: Arc::new(inner),
-        })
-    }
-
-    /// Return 1-based cell indices of all valid finite non-NaN cells across all layers.
-    pub fn valid_cells(&self) -> savvy::Result<Sexp> {
-        let cells = self.inner.valid_cells_1based().map_err(savvy::Error::new)?;
-        let mut out = OwnedIntegerSexp::new(cells.len())?;
-        for (i, &c) in cells.iter().enumerate() {
-            out[i] = c;
-        }
-        Ok(out.into())
-    }
-
-    /// Map `(x, y)` coordinates to 1-based cell indices (`NA_integer_` if out of bounds).
-    pub fn cells_from_xy(&self, x: RealSexp, y: RealSexp, valid_only: bool) -> savvy::Result<Sexp> {
-        let cells = self
-            .inner
-            .cells_from_xy_1based(x.as_slice(), y.as_slice(), valid_only)
-            .map_err(savvy::Error::new)?;
-        let mut out = OwnedIntegerSexp::new(cells.len())?;
-        for (i, c) in cells.iter().enumerate() {
-            match c {
-                Some(idx) => out[i] = *idx,
-                None => out.set_na(i)?,
-            }
-        }
-        Ok(out.into())
-    }
-
-    /// Extract values at `(x, y)` coordinates (optionally transforming from `src_crs`
-    /// when non-empty) across all layers as an `(n_points x nlyrs)` matrix.
-    pub fn extract_xy_crs(&self, x: RealSexp, y: RealSexp, src_crs: &str) -> savvy::Result<Sexp> {
-        let crs_opt = if src_crs.trim().is_empty() {
-            None
-        } else {
-            Some(src_crs)
-        };
-        let raw = self
-            .inner
-            .extract_xy_crs_col_major(x.as_slice(), y.as_slice(), crs_opt)
-            .map_err(savvy::Error::new)?;
-        let npts = x.len();
-        let nlyr = self.inner.nlyr();
-
-        let mut out = OwnedRealSexp::new(raw.len())?;
-        for (i, &v) in raw.iter().enumerate() {
-            if v.is_nan() {
-                out.set_na(i)?;
-            } else {
-                out[i] = v;
-            }
-        }
-        out.set_dim(&[npts as i32, nlyr as i32])?;
-        Ok(out.into())
-    }
-
-    /// Mask (and optionally crop) raster stack to an accessible-area (`M`) polygon
-    /// given as inline WKT, inline GeoJSON, or a vector file path.
-    pub fn mask_by_geometry(
-        &self,
-        geom_input: &str,
-        geom_crs: &str,
-        crop_to_bbox: bool,
-        touches: bool,
-    ) -> savvy::Result<Self> {
-        let crs_opt = if geom_crs.trim().is_empty() {
-            None
-        } else {
-            Some(geom_crs)
-        };
-        let inner = self
-            .inner
-            .mask_by_geometry(geom_input, crs_opt, crop_to_bbox, touches)
-            .map_err(savvy::Error::new)?;
-        Ok(Self {
-            inner: Arc::new(inner),
-        })
-    }
-
-    /// Generate a downsampled overview / thumbnail `MaxentRaster` bounded by `max_dim`
-    /// along its longest axis via `terrio::LazyRaster::read_resampled`.
-    pub fn preview(&self, max_dim: i32, method: &str) -> savvy::Result<Self> {
-        if max_dim < 1 {
-            return Err(savvy::Error::new("max_dim must be >= 1"));
-        }
-        let inner = self
-            .inner
-            .preview(max_dim as usize, method)
-            .map_err(savvy::Error::new)?;
-        Ok(Self {
-            inner: Arc::new(inner),
-        })
-    }
-
-    /// Return `TRUE` if all layers are backed in memory (`FALSE` if file-backed lazy).
-    pub fn is_in_memory(&self) -> savvy::Result<Sexp> {
-        let mut out = OwnedLogicalSexp::new(1)?;
-        out.set_elt(0, self.inner.is_in_memory())?;
-        Ok(out.into())
-    }
-}
-
-/// Return Runtime Metadata for the Compiled Rust and `terrio` Backend
-///
-/// @return Named list with `engine`, `terrio_version`, and `gdal_free`.
-/// @export
-#[savvy]
-pub fn maxentrust_backend_info() -> savvy::Result<Sexp> {
-    let mut out = OwnedListSexp::new(3, true)?;
-    let has_terrio = cfg!(feature = "terrio-fs");
-
-    let mut engine = OwnedStringSexp::new(1)?;
-    engine.set_elt(
-        0,
-        if has_terrio {
-            "rust+savvy+terrio"
-        } else {
-            "rust+savvy"
-        },
-    )?;
-    out.set_name_and_value(0, "engine", engine)?;
-
-    let mut terrio_ver = OwnedStringSexp::new(1)?;
-    if has_terrio {
-        terrio_ver.set_elt(0, "0.13.1")?;
-    } else {
-        terrio_ver.set_na(0)?;
-    }
-    out.set_name_and_value(1, "terrio_version", terrio_ver)?;
-
-    let mut gdal_free = OwnedLogicalSexp::new(1)?;
-    gdal_free.set_elt(0, true)?;
-    out.set_name_and_value(2, "gdal_free", gdal_free)?;
-
-    Ok(out.into())
-}
+use crate::callback_provider::{RCallbackBackgroundProvider, take_pending_r_abort};
+use crate::io_ffi::GridFloat;
 
 // ============================================================================
 // Phase 2: Feature External-Pointer Handle & FFI Entry Points
@@ -463,8 +59,8 @@ fn fs_tag_symbol() -> savvy::ffi::SEXP {
 }
 
 #[inline]
-fn map_provider_err(msg: String) -> savvy::Error {
-    if let Some(aborted) = provider::take_pending_r_abort() {
+pub(crate) fn map_provider_err(msg: String) -> savvy::Error {
+    if let Some(aborted) = take_pending_r_abort() {
         aborted
     } else {
         savvy::Error::new(msg)
@@ -897,7 +493,7 @@ pub fn extract_featured_space_rc(sexp: Sexp) -> savvy::Result<Rc<RefCell<Feature
     Ok(Rc::clone(&handle.inner))
 }
 
-fn parse_sample_indices(sample_indices: &IntegerSexp) -> savvy::Result<Vec<usize>> {
+pub(crate) fn parse_sample_indices(sample_indices: &IntegerSexp) -> savvy::Result<Vec<usize>> {
     let mut out = Vec::with_capacity(sample_indices.len());
     for &idx in sample_indices.as_slice() {
         if idx.is_na() || idx < 0 {
@@ -910,7 +506,7 @@ fn parse_sample_indices(sample_indices: &IntegerSexp) -> savvy::Result<Vec<usize
     Ok(out)
 }
 
-fn parse_feature_config_strict(
+pub(crate) fn parse_feature_config_strict(
     feature_types: &StringSexp,
     n_thresholds: i32,
     n_hinges: i32,
@@ -941,7 +537,7 @@ fn parse_feature_config_strict(
     Ok(cfg)
 }
 
-fn drain_occurrence_rows_from_provider(
+pub(crate) fn drain_occurrence_rows_from_provider(
     provider: &mut dyn BackgroundProvider,
     occurrence_indices: &[usize],
 ) -> savvy::Result<(usize, usize, Vec<f64>)> {
@@ -1527,158 +1123,6 @@ pub fn ffi_extract_occurrence_from_callback(
     Ok(out.into())
 }
 
-/// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-#[allow(clippy::too_many_arguments)]
-pub fn ffi_featured_space_from_terrio_rast(
-    rast: &MaxentRaster,
-    sample_indices: IntegerSexp,
-    feature_types: StringSexp,
-    n_thresholds: i32,
-    n_hinges: i32,
-    enable_streaming_eval: bool,
-    use_cache: bool,
-) -> savvy::Result<Sexp> {
-    let names_vec = rast.inner.names();
-    if names_vec.is_empty() {
-        return Err(savvy::Error::new("`rast` has 0 layers."));
-    }
-    let cfg = parse_feature_config_strict(&feature_types, n_thresholds, n_hinges)?;
-    let idx = parse_sample_indices(&sample_indices)?;
-
-    let terrio_prov =
-        TerrioRasterBackgroundProvider::new(Arc::clone(&rast.inner)).map_err(savvy::Error::new)?;
-    let num_points = terrio_prov.num_points();
-    if num_points == 0 {
-        return Err(savvy::Error::new(
-            "`rast` contains no finite background cells.",
-        ));
-    }
-    if idx.is_empty() {
-        return Err(savvy::Error::new(
-            "`sample_indices` must contain at least one occurrence index.",
-        ));
-    }
-    if let Some(&bad) = idx.iter().find(|&&i| i >= num_points) {
-        return Err(savvy::Error::new(format!(
-            "All sample_indices must lie in [0, {num_points}); got index {bad}."
-        )));
-    }
-
-    let provider: Box<dyn BackgroundProvider> = if use_cache {
-        Box::new(CachingBackgroundProvider::new(Box::new(terrio_prov)))
-    } else {
-        Box::new(terrio_prov)
-    };
-
-    let mut fs = FeaturedSpace::from_provider_generated(provider, &names_vec, idx, &cfg, &[], None)
-        .map_err(map_provider_err)?;
-    if enable_streaming_eval {
-        fs.set_streaming_eval(true).map_err(map_provider_err)?;
-    }
-    featured_space_into_sexp(fs, None)
-}
-
-/// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-pub fn ffi_raster_sample_indices_terrio(
-    rast: &MaxentRaster,
-    cells: IntegerSexp,
-) -> savvy::Result<Sexp> {
-    let (_, is_finite) =
-        provider::scan_terrio_finite_cells(&rast.inner, provider::DEFAULT_TERRIO_STRIP_ROWS)
-            .map_err(savvy::Error::new)?;
-    let n_cells = is_finite.len();
-
-    let mut prefix = vec![0i32; n_cells];
-    let mut running = 0i32;
-    for (i, &fin) in is_finite.iter().enumerate() {
-        if fin {
-            prefix[i] = running;
-            running += 1;
-        }
-    }
-
-    let mut mapped = Vec::with_capacity(cells.len());
-    let mut dropped = 0i32;
-    for &c in cells.as_slice() {
-        if c.is_na() || c < 1 || (c as usize) > n_cells {
-            dropped += 1;
-            continue;
-        }
-        let idx0 = (c as usize) - 1;
-        if is_finite[idx0] {
-            mapped.push(prefix[idx0]);
-        } else {
-            dropped += 1;
-        }
-    }
-
-    let mut out = OwnedListSexp::new(2, true)?;
-    let mut idx_sexp = OwnedIntegerSexp::new(mapped.len())?;
-    idx_sexp.as_mut_slice().copy_from_slice(&mapped);
-    out.set_name_and_value(0, "indices", idx_sexp)?;
-
-    let mut drop_sexp = OwnedIntegerSexp::new(1)?;
-    drop_sexp[0] = dropped;
-    out.set_name_and_value(1, "dropped", drop_sexp)?;
-
-    Ok(out.into())
-}
-
-/// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-pub fn ffi_raster_cells_from_xy_terrio(
-    rast: &MaxentRaster,
-    xs: RealSexp,
-    ys: RealSexp,
-) -> savvy::Result<Sexp> {
-    if xs.len() != ys.len() {
-        return Err(savvy::Error::new("xs and ys must have identical length"));
-    }
-    let ncols = rast.inner.cols;
-    let mut out = OwnedIntegerSexp::new(xs.len())?;
-    for (i, (&x, &y)) in xs.as_slice().iter().zip(ys.as_slice().iter()).enumerate() {
-        if x.is_na() || y.is_na() {
-            out.set_na(i)?;
-            continue;
-        }
-        if let Some((r, c)) = rast.inner.world_to_row_col(x, y) {
-            out[i] = (r * ncols + c + 1) as i32;
-        } else {
-            out.set_na(i)?;
-        }
-    }
-    Ok(out.into())
-}
-
-/// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-pub fn ffi_extract_occurrence_from_terrio_rast(
-    rast: &MaxentRaster,
-    occurrence_indices: IntegerSexp,
-) -> savvy::Result<Sexp> {
-    let occ_idx = parse_sample_indices(&occurrence_indices)?;
-    let mut provider =
-        TerrioRasterBackgroundProvider::new(Arc::clone(&rast.inner)).map_err(savvy::Error::new)?;
-    let (n_out, n_lyr, vals) = drain_occurrence_rows_from_provider(&mut provider, &occ_idx)?;
-
-    let mut out = OwnedRealSexp::new(vals.len())?;
-    for (i, &v) in vals.iter().enumerate() {
-        if v.is_nan() {
-            out.set_na(i)?;
-        } else {
-            out[i] = v;
-        }
-    }
-    out.set_dim(&[n_out as i32, n_lyr as i32])?;
-    Ok(out.into())
-}
-
 // ============================================================================
 // Phase 4: Spatial Projection, Clamping, MESS/MoD & Model Evaluation FFI
 // ============================================================================
@@ -1688,7 +1132,7 @@ fn extract_grid_float_cores<'a>(
 ) -> savvy::Result<Vec<&'a grid::GridFloatCore>> {
     let mut out = Vec::with_capacity(grid_ptrs.len());
     for elem in grid_ptrs.values_iter() {
-        let gf: &'a grid::GridFloat = <&'a grid::GridFloat>::try_from(elem)?;
+        let gf: &'a GridFloat = <&'a GridFloat>::try_from(elem)?;
         out.push(&gf.inner);
     }
     Ok(out)
@@ -1708,7 +1152,7 @@ pub fn ffi_project_raw(
     fs_ptr: Sexp,
     grid_ptrs: ListSexp,
     feature_names: StringSexp,
-) -> savvy::Result<grid::GridFloat> {
+) -> savvy::Result<GridFloat> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
@@ -1716,7 +1160,7 @@ pub fn ffi_project_raw(
     let grids = extract_grid_float_cores(&grid_ptrs)?;
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
     let inner = Projection::project_raw_java(&fs, &grids, &names).map_err(savvy::Error::new)?;
-    Ok(grid::GridFloat { inner })
+    Ok(GridFloat { inner })
 }
 
 /// @noRd
@@ -1725,7 +1169,7 @@ pub fn ffi_project_cloglog(
     fs_ptr: Sexp,
     grid_ptrs: ListSexp,
     feature_names: StringSexp,
-) -> savvy::Result<grid::GridFloat> {
+) -> savvy::Result<GridFloat> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
@@ -1733,7 +1177,7 @@ pub fn ffi_project_cloglog(
     let grids = extract_grid_float_cores(&grid_ptrs)?;
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
     let inner = Projection::project_cloglog_java(&fs, &grids, &names).map_err(savvy::Error::new)?;
-    Ok(grid::GridFloat { inner })
+    Ok(GridFloat { inner })
 }
 
 /// @noRd
@@ -1742,7 +1186,7 @@ pub fn ffi_project_logistic(
     fs_ptr: Sexp,
     grid_ptrs: ListSexp,
     feature_names: StringSexp,
-) -> savvy::Result<grid::GridFloat> {
+) -> savvy::Result<GridFloat> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
@@ -1751,7 +1195,7 @@ pub fn ffi_project_logistic(
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
     let inner =
         Projection::project_logistic_java(&fs, &grids, &names).map_err(savvy::Error::new)?;
-    Ok(grid::GridFloat { inner })
+    Ok(GridFloat { inner })
 }
 
 /// @noRd
@@ -1760,7 +1204,7 @@ pub fn ffi_project_raw_deprecated(
     fs_ptr: Sexp,
     grid_ptrs: ListSexp,
     feature_names: StringSexp,
-) -> savvy::Result<grid::GridFloat> {
+) -> savvy::Result<GridFloat> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
@@ -1769,7 +1213,7 @@ pub fn ffi_project_raw_deprecated(
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
     let inner =
         Projection::project_raw_deprecated(&fs, &grids, &names).map_err(savvy::Error::new)?;
-    Ok(grid::GridFloat { inner })
+    Ok(GridFloat { inner })
 }
 
 /// @noRd
@@ -1778,7 +1222,7 @@ pub fn ffi_project_cloglog_deprecated(
     fs_ptr: Sexp,
     grid_ptrs: ListSexp,
     feature_names: StringSexp,
-) -> savvy::Result<grid::GridFloat> {
+) -> savvy::Result<GridFloat> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
@@ -1787,7 +1231,7 @@ pub fn ffi_project_cloglog_deprecated(
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
     let inner =
         Projection::project_cloglog_deprecated(&fs, &grids, &names).map_err(savvy::Error::new)?;
-    Ok(grid::GridFloat { inner })
+    Ok(GridFloat { inner })
 }
 
 /// @noRd
@@ -1796,7 +1240,7 @@ pub fn ffi_project_logistic_deprecated(
     fs_ptr: Sexp,
     grid_ptrs: ListSexp,
     feature_names: StringSexp,
-) -> savvy::Result<grid::GridFloat> {
+) -> savvy::Result<GridFloat> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
@@ -1805,7 +1249,7 @@ pub fn ffi_project_logistic_deprecated(
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
     let inner =
         Projection::project_logistic_deprecated(&fs, &grids, &names).map_err(savvy::Error::new)?;
-    Ok(grid::GridFloat { inner })
+    Ok(GridFloat { inner })
 }
 
 /// @noRd
@@ -1865,33 +1309,6 @@ pub fn ffi_extract_predictions_deprecated(
 }
 
 /// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-pub fn ffi_project_terrio_rast(
-    fs_ptr: Sexp,
-    rast: &MaxentRaster,
-    scale: &str,
-    filename: &str,
-) -> savvy::Result<MaxentRaster> {
-    let rc = extract_featured_space_rc(fs_ptr)?;
-    let fs = rc
-        .try_borrow()
-        .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already mutably borrowed"))?;
-    let parsed_scale = ProjectionScale::parse(scale).map_err(savvy::Error::new)?;
-    let out_path = if filename.is_empty() {
-        None
-    } else {
-        Some(filename)
-    };
-    let out_stack =
-        Projection::project_raster_stack(&fs, &rast.inner, parsed_scale, out_path)
-            .map_err(savvy::Error::new)?;
-    Ok(MaxentRaster {
-        inner: Arc::new(out_stack),
-    })
-}
-
-/// @noRd
 #[savvy]
 pub fn ffi_clamp_grids(
     grid_ptrs: ListSexp,
@@ -1906,11 +1323,11 @@ pub fn ffi_clamp_grids(
 
     let mut clamped_list = OwnedListSexp::new(res.clamped_grids.len(), false)?;
     for (i, g) in res.clamped_grids.into_iter().enumerate() {
-        let ext = (grid::GridFloat { inner: g }).into_external_pointer();
+        let ext = (GridFloat { inner: g }).into_external_pointer();
         let _ext_guard = RProtectGuard::new(ext.0);
         clamped_list.set_value(i, ext)?;
     }
-    let clamp_ext = (grid::GridFloat {
+    let clamp_ext = (GridFloat {
         inner: res.clamp_grid,
     })
     .into_external_pointer();
@@ -1959,12 +1376,12 @@ pub fn ffi_compute_mess(
 
     let res = Novelty::mess(&grids, &refs, &names).map_err(savvy::Error::new)?;
 
-    let mess_ext = (grid::GridFloat {
+    let mess_ext = (GridFloat {
         inner: res.mess_grid,
     })
     .into_external_pointer();
     let _mess_guard = RProtectGuard::new(mess_ext.0);
-    let mod_ext = (grid::GridFloat {
+    let mod_ext = (GridFloat {
         inner: res.mod_grid,
     })
     .into_external_pointer();
@@ -1989,12 +1406,12 @@ pub fn ffi_compute_mess_range(
 
     let res = Novelty::mess_range(&grids, &mins, &maxs).map_err(savvy::Error::new)?;
 
-    let mess_ext = (grid::GridFloat {
+    let mess_ext = (GridFloat {
         inner: res.mess_grid,
     })
     .into_external_pointer();
     let _mess_guard = RProtectGuard::new(mess_ext.0);
-    let mod_ext = (grid::GridFloat {
+    let mod_ext = (GridFloat {
         inner: res.mod_grid,
     })
     .into_external_pointer();
@@ -2137,7 +1554,7 @@ fn set_dataframe_attrs_owned(df: &mut OwnedListSexp, nrows: usize) -> savvy::Res
 
 
 
-fn parse_grid_coord_indices(indices: &IntegerSexp, label: &str) -> savvy::Result<Vec<i32>> {
+pub(crate) fn parse_grid_coord_indices(indices: &IntegerSexp, label: &str) -> savvy::Result<Vec<i32>> {
     let mut out = Vec::with_capacity(indices.len());
     for &v in indices.as_slice() {
         if v.is_na() {
@@ -2150,7 +1567,7 @@ fn parse_grid_coord_indices(indices: &IntegerSexp, label: &str) -> savvy::Result
     Ok(out)
 }
 
-fn importance_rows_to_dataframe(
+pub(crate) fn importance_rows_to_dataframe(
     rows: &[ImportanceRow],
     value_col_name: &str,
 ) -> savvy::Result<Sexp> {
@@ -2170,7 +1587,7 @@ fn importance_rows_to_dataframe(
     Ok(df.into())
 }
 
-fn response_curve_to_dataframe(series: &ResponseCurveSeries) -> savvy::Result<Sexp> {
+pub(crate) fn response_curve_to_dataframe(series: &ResponseCurveSeries) -> savvy::Result<Sexp> {
     let nrows = series.values.len();
     let mut r_vals = OwnedRealSexp::new(nrows)?;
     let mut r_preds = OwnedRealSexp::new(nrows)?;
@@ -2239,44 +1656,6 @@ pub fn ffi_compute_permutation_importance(
 }
 
 /// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-#[allow(clippy::too_many_arguments)]
-pub fn ffi_compute_permutation_importance_rast(
-    fs_ptr: Sexp,
-    rast: &MaxentRaster,
-    feature_names: StringSexp,
-    presence_rows: IntegerSexp,
-    presence_cols: IntegerSexp,
-    absence_rows: IntegerSexp,
-    absence_cols: IntegerSexp,
-    seed: i32,
-) -> savvy::Result<Sexp> {
-    let rc = extract_featured_space_rc(fs_ptr)?;
-    let fs = rc
-        .try_borrow()
-        .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already mutably borrowed"))?;
-    let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
-    let pr = parse_grid_coord_indices(&presence_rows, "presence_rows")?;
-    let pc = parse_grid_coord_indices(&presence_cols, "presence_cols")?;
-    let ar = parse_grid_coord_indices(&absence_rows, "absence_rows")?;
-    let ac = parse_grid_coord_indices(&absence_cols, "absence_cols")?;
-
-    let rows = importance::permutation_importance_raster(
-        &fs,
-        &rast.inner,
-        &names,
-        &pr,
-        &pc,
-        &ar,
-        &ac,
-        seed as u32,
-    )
-    .map_err(savvy::Error::new)?;
-    importance_rows_to_dataframe(&rows, "permutation_importance")
-}
-
-/// @noRd
 #[savvy]
 pub fn ffi_compute_response_curve(
     fs_ptr: Sexp,
@@ -2299,33 +1678,6 @@ pub fn ffi_compute_response_curve(
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
     let series = response_curve::marginal(&fs, &grids, &names, var_index as usize, n_steps as usize)
         .map_err(savvy::Error::new)?;
-    response_curve_to_dataframe(&series)
-}
-
-/// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-pub fn ffi_compute_response_curve_rast(
-    fs_ptr: Sexp,
-    rast: &MaxentRaster,
-    feature_names: StringSexp,
-    var_index: i32,
-    n_steps: i32,
-) -> savvy::Result<Sexp> {
-    if var_index < 0 {
-        return Err(savvy::Error::new("response_curve: var_index out of range"));
-    }
-    if n_steps < 2 {
-        return Err(savvy::Error::new("response_curve: n_steps must be >= 2"));
-    }
-    let rc = extract_featured_space_rc(fs_ptr)?;
-    let fs = rc
-        .try_borrow()
-        .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already mutably borrowed"))?;
-    let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
-    let series =
-        response_curve::marginal_raster(&fs, &rast.inner, &names, var_index as usize, n_steps as usize)
-            .map_err(savvy::Error::new)?;
     response_curve_to_dataframe(&series)
 }
 
@@ -2353,38 +1705,6 @@ pub fn ffi_compute_response_curve_deprecated(
     let series =
         response_curve::marginal_deprecated(&fs, &grids, &names, var_index as usize, n_steps as usize)
             .map_err(savvy::Error::new)?;
-    response_curve_to_dataframe(&series)
-}
-
-/// @noRd
-#[cfg(feature = "terrio-fs")]
-#[savvy]
-pub fn ffi_compute_response_curve_deprecated_rast(
-    fs_ptr: Sexp,
-    rast: &MaxentRaster,
-    feature_names: StringSexp,
-    var_index: i32,
-    n_steps: i32,
-) -> savvy::Result<Sexp> {
-    if var_index < 0 {
-        return Err(savvy::Error::new("response_curve: var_index out of range"));
-    }
-    if n_steps < 2 {
-        return Err(savvy::Error::new("response_curve: n_steps must be >= 2"));
-    }
-    let rc = extract_featured_space_rc(fs_ptr)?;
-    let fs = rc
-        .try_borrow()
-        .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already mutably borrowed"))?;
-    let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
-    let series = response_curve::marginal_raster_deprecated(
-        &fs,
-        &rast.inner,
-        &names,
-        var_index as usize,
-        n_steps as usize,
-    )
-    .map_err(savvy::Error::new)?;
     response_curve_to_dataframe(&series)
 }
 
@@ -2675,7 +1995,7 @@ fn fill_real_col(vals: impl Iterator<Item = f64>, len: usize) -> savvy::Result<O
 /// @noRd
 #[savvy]
 pub fn ffi_resolve_n_threads(requested: i32) -> savvy::Result<Sexp> {
-    let n = crate::parallel_cv::resolve_n_threads(requested);
+    let n = parallel_cv::resolve_n_threads(requested);
     let mut out = OwnedIntegerSexp::new(1)?;
     out[0] = n as i32;
     Ok(out.into())
@@ -2692,7 +2012,7 @@ pub fn ffi_seeded_sample_int(
     if n < 0 || size < 0 {
         return Err(savvy::Error::new("n and size must be >= 0"));
     }
-    let sampled = crate::parallel_cv::seeded_sample_int_1based(
+    let sampled = parallel_cv::seeded_sample_int_1based(
         n as usize,
         size as usize,
         replace,
@@ -2724,7 +2044,7 @@ pub fn ffi_regularization_path(
         .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already borrowed"))?;
     let betas = real_sexp_to_vec(&beta_multipliers);
 
-    let path = crate::parallel_cv::run_regularization_path(
+    let path = parallel_cv::run_regularization_path(
         &mut fs,
         &betas,
         max_iter as usize,
@@ -2807,10 +2127,10 @@ pub fn ffi_spatial_blocks(
     if nx < 1 || ny < 1 {
         return Err(savvy::Error::new("nx and ny must be >= 1"));
     }
-    let m = crate::parallel_cv::SpatialBlockMethod::parse(method).map_err(savvy::Error::new)?;
+    let m = parallel_cv::SpatialBlockMethod::parse(method).map_err(savvy::Error::new)?;
     let x_vec = real_sexp_to_vec(&xs);
     let y_vec = real_sexp_to_vec(&ys);
-    let res = crate::parallel_cv::assign_spatial_blocks(
+    let res = parallel_cv::assign_spatial_blocks(
         &x_vec,
         &y_vec,
         k as usize,
@@ -2921,7 +2241,7 @@ pub fn ffi_enmeval(
     for (_, sexp) in feature_classes_list.iter() {
         let str_sexp = StringSexp::try_from(sexp)?;
         let raw_types: Vec<String> = str_sexp.iter().map(|s| s.to_string()).collect();
-        let spec = crate::parallel_cv::FeatureClassSpec::from_types(&raw_types, nth, nhg)
+        let spec = parallel_cv::FeatureClassSpec::from_types(&raw_types, nth, nhg)
             .map_err(savvy::Error::new)?;
         fc_specs.push(spec);
     }
@@ -2940,7 +2260,7 @@ pub fn ffi_enmeval(
 
     let seed_u64 = (seed as i64).unsigned_abs();
 
-    let res = crate::parallel_cv::run_enmeval(crate::parallel_cv::EnmevalRequest {
+    let res = parallel_cv::run_enmeval(parallel_cv::EnmevalRequest {
         columns,
         categorical_indices: cat_idx,
         sample_indices: samp_idx,

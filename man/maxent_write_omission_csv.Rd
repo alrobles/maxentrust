@@ -47,11 +47,16 @@ derives standard threshold statistics, writing the result to
 \code{density/Runner.java::writeCumulativeIndex()}.
 }
 \examples{
-\dontrun{
-maxent_write_omission_csv(
-  model, list(g1, g2), c("bio1", "bio12"),
-  pres_rows, pres_cols,
-  output_dir = tempdir(), species = "Sp1"
+g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "bio1")
+g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "bio12")
+feats <- maxent_generate_features(list(bio1 = 1:9, bio12 = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+out_dir <- tempfile("mx_om_")
+p <- maxent_write_omission_csv(
+  fs, list(g1, g2), c("bio1", "bio12"),
+  c(2L, 2L, 2L), c(0L, 1L, 2L), output_dir = out_dir, species = "Sp1"
 )
-}
+file.exists(p)
+unlink(out_dir, recursive = TRUE)
 }

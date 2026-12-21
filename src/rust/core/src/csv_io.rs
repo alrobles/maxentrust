@@ -6,9 +6,6 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 
-#[cfg(feature = "r-ffi")]
-use savvy::{NullSexp, OwnedRealSexp, OwnedStringSexp, Sexp, savvy};
-
 fn trim_ws(s: &str) -> String {
     s.trim_matches([' ', '\t', '\r', '\n']).to_string()
 }
@@ -358,98 +355,6 @@ impl CsvWriterCore {
                 .map_err(|e| format!("CSV close flush error: {}", e))?;
         }
         Ok(())
-    }
-}
-
-/// FFI wrapper for streaming CSV reader.
-/// @noRd
-#[cfg(feature = "r-ffi")]
-#[savvy]
-pub struct CsvReader {
-    inner: CsvReaderCore,
-}
-
-#[cfg(feature = "r-ffi")]
-#[savvy]
-impl CsvReader {
-    pub fn open(filename: &str, has_header: bool) -> savvy::Result<Self> {
-        let inner = CsvReaderCore::open(filename, has_header).map_err(savvy::Error::new)?;
-        Ok(Self { inner })
-    }
-
-    pub fn headers(&self) -> savvy::Result<Sexp> {
-        let hdrs = self.inner.headers();
-        let mut out = OwnedStringSexp::new(hdrs.len())?;
-        for (i, h) in hdrs.iter().enumerate() {
-            out.set_elt(i, h)?;
-        }
-        Ok(out.into())
-    }
-
-    pub fn next_record(&mut self) -> savvy::Result<Sexp> {
-        let has_next = self.inner.next_record().map_err(savvy::Error::new)?;
-        if !has_next {
-            return Ok(NullSexp.into());
-        }
-        let rec = self.inner.current_record();
-        let mut out = OwnedStringSexp::new(rec.len())?;
-        for (i, field) in rec.iter().enumerate() {
-            out.set_elt(i, field)?;
-        }
-        Ok(out.into())
-    }
-
-    pub fn read_double_column(&mut self, field: &str) -> savvy::Result<Sexp> {
-        let vals = self
-            .inner
-            .read_double_column(field)
-            .map_err(savvy::Error::new)?;
-        let mut out = OwnedRealSexp::new(vals.len())?;
-        for (i, &v) in vals.iter().enumerate() {
-            out[i] = v;
-        }
-        Ok(out.into())
-    }
-
-    pub fn close(&mut self) -> savvy::Result<()> {
-        self.inner.close();
-        Ok(())
-    }
-}
-
-/// FFI wrapper for streaming CSV writer.
-/// @noRd
-#[cfg(feature = "r-ffi")]
-#[savvy]
-pub struct CsvWriter {
-    inner: CsvWriterCore,
-}
-
-#[cfg(feature = "r-ffi")]
-#[savvy]
-impl CsvWriter {
-    pub fn open(filename: &str, append: bool, precision: i32) -> savvy::Result<Self> {
-        let inner =
-            CsvWriterCore::open(filename, append, precision).map_err(savvy::Error::new)?;
-        Ok(Self { inner })
-    }
-
-    pub fn print_str(&mut self, column: &str, value: &str) -> savvy::Result<()> {
-        self.inner.print_str(column, value);
-        Ok(())
-    }
-
-    pub fn print_double(&mut self, column: &str, value: f64) -> savvy::Result<()> {
-        self.inner.print_double(column, value);
-        Ok(())
-    }
-
-    pub fn println(&mut self) -> savvy::Result<()> {
-        self.inner.println().map_err(savvy::Error::new)
-    }
-
-    pub fn close(&mut self) -> savvy::Result<()> {
-        self.inner.close().map_err(savvy::Error::new)
     }
 }
 

@@ -2,7 +2,7 @@
 % Please edit documentation in R/rast.R
 \name{maxent_rast_crop}
 \alias{maxent_rast_crop}
-\title{Crop a \code{MaxentRaster} to a Bounding Box via Pure-Rust \code{terrio}}
+\title{Crop a \code{MaxentRaster} to a Bounding Box}
 \usage{
 maxent_rast_crop(r, ext)
 }
@@ -10,13 +10,18 @@ maxent_rast_crop(r, ext)
 \item{r}{A \code{MaxentRaster} object (or input coercible via \code{\link[=maxent_rast]{maxent_rast()}}).}
 
 \item{ext}{Numeric vector \code{c(xmin, xmax, ymin, ymax)}, named list with
-\code{xmin}, \code{xmax}, \code{ymin}, \code{ymax}, a \code{MaxentRaster}, or a \code{terra::SpatExtent}
-/ \code{terra::SpatRaster}.}
+\code{xmin}, \code{xmax}, \code{ymin}, \code{ymax}, a \code{MaxentRaster}, a \code{terrio_rast}, or a
+\code{terra::SpatExtent} / \code{terra::SpatRaster}.}
 }
 \value{
 A cropped \code{MaxentRaster} object.
 }
 \description{
-Subsets a \code{MaxentRaster} (using streaming window reads for file-backed
-rasters) to \verb{[xmin, xmax] x [ymin, ymax]} without \code{GDAL} or \code{terra}.
+Subsets a \code{MaxentRaster} (using streaming window reads for stream-backed
+rasters) to \verb{[xmin, xmax] x [ymin, ymax]}.
+}
+\examples{
+r <- maxent_rast(matrix(1:16, 4, 4), xmin = 0, ymin = 0, res = 1)
+rc <- maxent_rast_crop(r, c(1, 3, 1, 3))
+maxent_rast_info(rc)$nrows
 }

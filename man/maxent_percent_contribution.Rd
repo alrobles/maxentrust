@@ -25,7 +25,8 @@ across their two source variables). Results sum to 100 percent (or \code{0} when
 active lambdas are \code{0}).
 }
 \examples{
-\dontrun{
-contrib <- maxent_percent_contribution(model, c("temp", "precip"))
-}
+feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+maxent_percent_contribution(fs, c("temp", "precip"))
 }

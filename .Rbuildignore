@@ -23,6 +23,7 @@
 ^reviews$
 ^src/rust/\.cargo$
 ^src/rust/target$
+^src/rust/core/target$
 ^src/rust/vendor$
 ^src/\.cargo$
 ^\.cargo$

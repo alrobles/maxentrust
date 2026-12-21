@@ -38,11 +38,14 @@ Maxent and \pkg{dismo}:
 \deqn{\mathrm{cloglog} = 1 - \exp(-\exp(H) \cdot \mathrm{raw})}
 }
 \examples{
-\dontrun{
-curve <- maxent_response_curve(
-  model, list(g1, g2), c("temp", "precip"), var_index = 0
+g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "temp")
+g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "precip")
+feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+maxent_response_curve(
+  fs, list(g1, g2), c("temp", "precip"), var_index = 0L, n_steps = 10L
 )
-}
 }
 \seealso{
 \code{\link[=maxent_response_curve_fixed]{maxent_response_curve_fixed()}}

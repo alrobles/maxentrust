@@ -294,6 +294,16 @@ SEXP savvy_ffi_project_logistic_deprecated__impl(SEXP c_arg__fs_ptr, SEXP c_arg_
     return handle_result(res);
 }
 
+SEXP savvy_ffi_project_rast_memory__impl(SEXP c_arg__fs_ptr, SEXP c_arg__rast, SEXP c_arg__scale) {
+    SEXP res = savvy_ffi_project_rast_memory__ffi(c_arg__fs_ptr, c_arg__rast, c_arg__scale);
+    return handle_result(res);
+}
+
+SEXP savvy_ffi_project_rast_stream__impl(SEXP c_arg__fs_ptr, SEXP c_arg__rast, SEXP c_arg__scale, SEXP c_arg__write_strip_fn) {
+    SEXP res = savvy_ffi_project_rast_stream__ffi(c_arg__fs_ptr, c_arg__rast, c_arg__scale, c_arg__write_strip_fn);
+    return handle_result(res);
+}
+
 SEXP savvy_ffi_project_raw__impl(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names) {
     SEXP res = savvy_ffi_project_raw__ffi(c_arg__fs_ptr, c_arg__grid_ptrs, c_arg__feature_names);
     return handle_result(res);
@@ -301,11 +311,6 @@ SEXP savvy_ffi_project_raw__impl(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP
 
 SEXP savvy_ffi_project_raw_deprecated__impl(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names) {
     SEXP res = savvy_ffi_project_raw_deprecated__ffi(c_arg__fs_ptr, c_arg__grid_ptrs, c_arg__feature_names);
-    return handle_result(res);
-}
-
-SEXP savvy_ffi_project_terrio_rast__impl(SEXP c_arg__fs_ptr, SEXP c_arg__rast, SEXP c_arg__scale, SEXP c_arg__filename) {
-    SEXP res = savvy_ffi_project_terrio_rast__ffi(c_arg__fs_ptr, c_arg__rast, c_arg__scale, c_arg__filename);
     return handle_result(res);
 }
 
@@ -386,11 +391,6 @@ SEXP savvy_ffi_unserialize_model__impl(SEXP c_arg__raw_bytes) {
 
 SEXP savvy_ffi_write_lambdas__impl(SEXP c_arg__fs_ptr, SEXP c_arg__filename) {
     SEXP res = savvy_ffi_write_lambdas__ffi(c_arg__fs_ptr, c_arg__filename);
-    return handle_result(res);
-}
-
-SEXP savvy_maxentrust_backend_info__impl(void) {
-    SEXP res = savvy_maxentrust_backend_info__ffi();
     return handle_result(res);
 }
 
@@ -554,13 +554,13 @@ SEXP savvy_MaxentRaster_extract_xy__impl(SEXP self__, SEXP c_arg__x, SEXP c_arg_
     return handle_result(res);
 }
 
-SEXP savvy_MaxentRaster_extract_xy_crs__impl(SEXP self__, SEXP c_arg__x, SEXP c_arg__y, SEXP c_arg__src_crs) {
-    SEXP res = savvy_MaxentRaster_extract_xy_crs__ffi(self__, c_arg__x, c_arg__y, c_arg__src_crs);
+SEXP savvy_MaxentRaster_from_cells_matrix__impl(SEXP c_arg__values, SEXP c_arg__rows, SEXP c_arg__cols, SEXP c_arg__nlyrs, SEXP c_arg__x_min, SEXP c_arg__y_min, SEXP c_arg__cell_size_x, SEXP c_arg__cell_size_y, SEXP c_arg__nodata, SEXP c_arg__crs_wkt, SEXP c_arg__names) {
+    SEXP res = savvy_MaxentRaster_from_cells_matrix__ffi(c_arg__values, c_arg__rows, c_arg__cols, c_arg__nlyrs, c_arg__x_min, c_arg__y_min, c_arg__cell_size_x, c_arg__cell_size_y, c_arg__nodata, c_arg__crs_wkt, c_arg__names);
     return handle_result(res);
 }
 
-SEXP savvy_MaxentRaster_from_cells_matrix__impl(SEXP c_arg__values, SEXP c_arg__rows, SEXP c_arg__cols, SEXP c_arg__nlyrs, SEXP c_arg__x_min, SEXP c_arg__y_min, SEXP c_arg__cell_size_x, SEXP c_arg__cell_size_y, SEXP c_arg__nodata, SEXP c_arg__crs_wkt, SEXP c_arg__names) {
-    SEXP res = savvy_MaxentRaster_from_cells_matrix__ffi(c_arg__values, c_arg__rows, c_arg__cols, c_arg__nlyrs, c_arg__x_min, c_arg__y_min, c_arg__cell_size_x, c_arg__cell_size_y, c_arg__nodata, c_arg__crs_wkt, c_arg__names);
+SEXP savvy_MaxentRaster_from_r_stream__impl(SEXP c_arg__rows, SEXP c_arg__cols, SEXP c_arg__nlyrs, SEXP c_arg__x_min, SEXP c_arg__y_min, SEXP c_arg__cell_size_x, SEXP c_arg__cell_size_y, SEXP c_arg__nodata, SEXP c_arg__crs_wkt, SEXP c_arg__names, SEXP c_arg__read_strip_fn, SEXP c_arg__source_obj) {
+    SEXP res = savvy_MaxentRaster_from_r_stream__ffi(c_arg__rows, c_arg__cols, c_arg__nlyrs, c_arg__x_min, c_arg__y_min, c_arg__cell_size_x, c_arg__cell_size_y, c_arg__nodata, c_arg__crs_wkt, c_arg__names, c_arg__read_strip_fn, c_arg__source_obj);
     return handle_result(res);
 }
 
@@ -574,18 +574,13 @@ SEXP savvy_MaxentRaster_is_in_memory__impl(SEXP self__) {
     return handle_result(res);
 }
 
-SEXP savvy_MaxentRaster_mask_by_geometry__impl(SEXP self__, SEXP c_arg__geom_input, SEXP c_arg__geom_crs, SEXP c_arg__crop_to_bbox, SEXP c_arg__touches) {
-    SEXP res = savvy_MaxentRaster_mask_by_geometry__ffi(self__, c_arg__geom_input, c_arg__geom_crs, c_arg__crop_to_bbox, c_arg__touches);
+SEXP savvy_MaxentRaster_open_asc__impl(SEXP c_arg__paths) {
+    SEXP res = savvy_MaxentRaster_open_asc__ffi(c_arg__paths);
     return handle_result(res);
 }
 
-SEXP savvy_MaxentRaster_open__impl(SEXP c_arg__paths) {
-    SEXP res = savvy_MaxentRaster_open__ffi(c_arg__paths);
-    return handle_result(res);
-}
-
-SEXP savvy_MaxentRaster_open_bands__impl(SEXP c_arg__paths, SEXP c_arg__bands_1based, SEXP c_arg__names) {
-    SEXP res = savvy_MaxentRaster_open_bands__ffi(c_arg__paths, c_arg__bands_1based, c_arg__names);
+SEXP savvy_MaxentRaster_open_asc_bands__impl(SEXP c_arg__paths, SEXP c_arg__bands_1based, SEXP c_arg__names) {
+    SEXP res = savvy_MaxentRaster_open_asc_bands__ffi(c_arg__paths, c_arg__bands_1based, c_arg__names);
     return handle_result(res);
 }
 
@@ -604,13 +599,13 @@ SEXP savvy_MaxentRaster_set_names__impl(SEXP self__, SEXP c_arg__names) {
     return handle_result(res);
 }
 
-SEXP savvy_MaxentRaster_valid_cells__impl(SEXP self__) {
-    SEXP res = savvy_MaxentRaster_valid_cells__ffi(self__);
+SEXP savvy_MaxentRaster_source_obj__impl(SEXP self__) {
+    SEXP res = savvy_MaxentRaster_source_obj__ffi(self__);
     return handle_result(res);
 }
 
-SEXP savvy_MaxentRaster_warp__impl(SEXP self__, SEXP c_arg__target_crs, SEXP c_arg__res_x, SEXP c_arg__res_y, SEXP c_arg__method) {
-    SEXP res = savvy_MaxentRaster_warp__ffi(self__, c_arg__target_crs, c_arg__res_x, c_arg__res_y, c_arg__method);
+SEXP savvy_MaxentRaster_valid_cells__impl(SEXP self__) {
+    SEXP res = savvy_MaxentRaster_valid_cells__ffi(self__);
     return handle_result(res);
 }
 
@@ -619,8 +614,8 @@ SEXP savvy_MaxentRaster_with_names__impl(SEXP self__, SEXP c_arg__names) {
     return handle_result(res);
 }
 
-SEXP savvy_MaxentRaster_write__impl(SEXP self__, SEXP c_arg__path) {
-    SEXP res = savvy_MaxentRaster_write__ffi(self__, c_arg__path);
+SEXP savvy_MaxentRaster_write_asc__impl(SEXP self__, SEXP c_arg__path) {
+    SEXP res = savvy_MaxentRaster_write_asc__ffi(self__, c_arg__path);
     return handle_result(res);
 }
 
@@ -697,9 +692,10 @@ static const R_CallMethodDef CallEntries[] = {
     {"savvy_ffi_project_cloglog_deprecated__impl", (DL_FUNC) &savvy_ffi_project_cloglog_deprecated__impl, 3},
     {"savvy_ffi_project_logistic__impl", (DL_FUNC) &savvy_ffi_project_logistic__impl, 3},
     {"savvy_ffi_project_logistic_deprecated__impl", (DL_FUNC) &savvy_ffi_project_logistic_deprecated__impl, 3},
+    {"savvy_ffi_project_rast_memory__impl", (DL_FUNC) &savvy_ffi_project_rast_memory__impl, 3},
+    {"savvy_ffi_project_rast_stream__impl", (DL_FUNC) &savvy_ffi_project_rast_stream__impl, 4},
     {"savvy_ffi_project_raw__impl", (DL_FUNC) &savvy_ffi_project_raw__impl, 3},
     {"savvy_ffi_project_raw_deprecated__impl", (DL_FUNC) &savvy_ffi_project_raw_deprecated__impl, 3},
-    {"savvy_ffi_project_terrio_rast__impl", (DL_FUNC) &savvy_ffi_project_terrio_rast__impl, 4},
     {"savvy_ffi_raster_cells_from_xy_terrio__impl", (DL_FUNC) &savvy_ffi_raster_cells_from_xy_terrio__impl, 3},
     {"savvy_ffi_raster_sample_indices_terrio__impl", (DL_FUNC) &savvy_ffi_raster_sample_indices_terrio__impl, 2},
     {"savvy_ffi_read_lambdas__impl", (DL_FUNC) &savvy_ffi_read_lambdas__impl, 2},
@@ -716,7 +712,6 @@ static const R_CallMethodDef CallEntries[] = {
     {"savvy_ffi_train__impl", (DL_FUNC) &savvy_ffi_train__impl, 5},
     {"savvy_ffi_unserialize_model__impl", (DL_FUNC) &savvy_ffi_unserialize_model__impl, 1},
     {"savvy_ffi_write_lambdas__impl", (DL_FUNC) &savvy_ffi_write_lambdas__impl, 2},
-    {"savvy_maxentrust_backend_info__impl", (DL_FUNC) &savvy_maxentrust_backend_info__impl, 0},
     {"savvy_rust_layer_name_from_path__impl", (DL_FUNC) &savvy_rust_layer_name_from_path__impl, 1},
     {"savvy_CsvReader_close__impl", (DL_FUNC) &savvy_CsvReader_close__impl, 1},
     {"savvy_CsvReader_headers__impl", (DL_FUNC) &savvy_CsvReader_headers__impl, 1},
@@ -749,20 +744,19 @@ static const R_CallMethodDef CallEntries[] = {
     {"savvy_MaxentRaster_cells_from_xy__impl", (DL_FUNC) &savvy_MaxentRaster_cells_from_xy__impl, 4},
     {"savvy_MaxentRaster_crop__impl", (DL_FUNC) &savvy_MaxentRaster_crop__impl, 5},
     {"savvy_MaxentRaster_extract_xy__impl", (DL_FUNC) &savvy_MaxentRaster_extract_xy__impl, 3},
-    {"savvy_MaxentRaster_extract_xy_crs__impl", (DL_FUNC) &savvy_MaxentRaster_extract_xy_crs__impl, 4},
     {"savvy_MaxentRaster_from_cells_matrix__impl", (DL_FUNC) &savvy_MaxentRaster_from_cells_matrix__impl, 11},
+    {"savvy_MaxentRaster_from_r_stream__impl", (DL_FUNC) &savvy_MaxentRaster_from_r_stream__impl, 12},
     {"savvy_MaxentRaster_info__impl", (DL_FUNC) &savvy_MaxentRaster_info__impl, 1},
     {"savvy_MaxentRaster_is_in_memory__impl", (DL_FUNC) &savvy_MaxentRaster_is_in_memory__impl, 1},
-    {"savvy_MaxentRaster_mask_by_geometry__impl", (DL_FUNC) &savvy_MaxentRaster_mask_by_geometry__impl, 5},
-    {"savvy_MaxentRaster_open__impl", (DL_FUNC) &savvy_MaxentRaster_open__impl, 1},
-    {"savvy_MaxentRaster_open_bands__impl", (DL_FUNC) &savvy_MaxentRaster_open_bands__impl, 3},
+    {"savvy_MaxentRaster_open_asc__impl", (DL_FUNC) &savvy_MaxentRaster_open_asc__impl, 1},
+    {"savvy_MaxentRaster_open_asc_bands__impl", (DL_FUNC) &savvy_MaxentRaster_open_asc_bands__impl, 3},
     {"savvy_MaxentRaster_preview__impl", (DL_FUNC) &savvy_MaxentRaster_preview__impl, 3},
     {"savvy_MaxentRaster_read_rows__impl", (DL_FUNC) &savvy_MaxentRaster_read_rows__impl, 3},
     {"savvy_MaxentRaster_set_names__impl", (DL_FUNC) &savvy_MaxentRaster_set_names__impl, 2},
+    {"savvy_MaxentRaster_source_obj__impl", (DL_FUNC) &savvy_MaxentRaster_source_obj__impl, 1},
     {"savvy_MaxentRaster_valid_cells__impl", (DL_FUNC) &savvy_MaxentRaster_valid_cells__impl, 1},
-    {"savvy_MaxentRaster_warp__impl", (DL_FUNC) &savvy_MaxentRaster_warp__impl, 5},
     {"savvy_MaxentRaster_with_names__impl", (DL_FUNC) &savvy_MaxentRaster_with_names__impl, 2},
-    {"savvy_MaxentRaster_write__impl", (DL_FUNC) &savvy_MaxentRaster_write__impl, 2},
+    {"savvy_MaxentRaster_write_asc__impl", (DL_FUNC) &savvy_MaxentRaster_write_asc__impl, 2},
     {"savvy_Sample_create__impl", (DL_FUNC) &savvy_Sample_create__impl, 6},
     {"savvy_Sample_get_feature__impl", (DL_FUNC) &savvy_Sample_get_feature__impl, 3},
     {"savvy_Sample_info__impl", (DL_FUNC) &savvy_Sample_info__impl, 1},

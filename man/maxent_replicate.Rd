@@ -61,12 +61,13 @@ subsample splitting of occurrence data. Mirrors Java Maxent's
 deterministic Rust PRNG so the caller's \code{.Random.seed} is left untouched.
 }
 \examples{
-\dontrun{
-env <- list(temp = rnorm(110), precip = rnorm(110))
-reps <- maxent_replicate(
-  env, sample_indices = 100:109,
-  num_points = 110L, n_replicates = 5L
+env <- list(
+  temp = seq(10, 25, length.out = 30),
+  precip = seq(200, 800, length.out = 30)
 )
-print(reps$summary)
-}
+reps <- maxent_replicate(
+  env, sample_indices = 20:29,
+  num_points = 30L, n_replicates = 2L, types = "linear", max_iter = 20L
+)
+reps$summary
 }

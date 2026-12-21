@@ -34,7 +34,34 @@ grid_write_asc <- function(grid_ptr, filename, scientific = TRUE) {
 #' @export
 grid_read_file <- function(filename) {
   path <- path.expand(as.character(filename)[1L])
-  .tag_extptr(GridFloat$read_file(path))
+  if (grepl("\\.asc$", path, ignore.case = TRUE)) {
+    return(.tag_extptr(GridFloat$read_file(path)))
+  }
+  mr <- maxent_rast(path)
+  inf <- mr$info()
+  if (inf$nlyrs != 1L) {
+    stop(sprintf(
+      "grid_read_file expects a single-band raster, but '%s' has %d bands (use maxent_rast() for multi-band stacks).",
+      path, inf$nlyrs
+    ), call. = FALSE)
+  }
+  if (abs(inf$res[1L] - inf$res[2L]) > 1e-7 * max(inf$res)) {
+    stop(sprintf(
+      "Grid cells in '%s' must be square (got res = (%g, %g)).",
+      path, inf$res[1L], inf$res[2L]
+    ), call. = FALSE)
+  }
+  vals <- maxent_rast_values(mr)[, 1L]
+  mat <- matrix(vals, nrow = inf$nrows, ncol = inf$ncols, byrow = TRUE)
+  nd <- if (is.finite(inf$nodata)) inf$nodata else -9999.0
+  grid_float_from_matrix(
+    mat,
+    xll = inf$xmin,
+    yll = inf$ymin,
+    cellsize = inf$res[1L],
+    nodata = nd,
+    name = maxent_layer_name(path)
+  )
 }
 
 #' Get Grid Information for a `GridFloat` (Low-Level)
@@ -366,7 +393,8 @@ maxent_grid_from_matrix <- function(mat,
 #' @return `GridFloat` object.
 #' @export
 maxent_grid_from_terra <- function(r, name = NULL) {
-  if (inherits(r, "MaxentRaster")) {
+  if (inherits(r, "MaxentRaster") || inherits(r, "terrio_rast")) {
+    r <- maxent_rast(r)
     inf <- maxent_rast_info(r)
     if (inf$nlyrs != 1L) {
       stop("'r' must have exactly one layer; got ", inf$nlyrs)

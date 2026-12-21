@@ -2,7 +2,7 @@
 % Please edit documentation in R/rast.R
 \name{maxent_rast_mask}
 \alias{maxent_rast_mask}
-\title{Mask (and Crop) a \code{MaxentRaster} to an Accessible-Area (\code{M}) Polygon via Pure-Rust \code{terrio}}
+\title{Mask (and Crop) a \code{MaxentRaster} to an Accessible-Area (\code{M}) Polygon}
 \usage{
 maxent_rast_mask(r, poly, crs = NULL, crop = TRUE, touches = FALSE)
 }
@@ -11,14 +11,14 @@ maxent_rast_mask(r, poly, crs = NULL, crop = TRUE, touches = FALSE)
 
 \item{poly}{Polygon accessible area (\code{M}): an inline WKT character string
 (or character vector of WKT polygons), an inline GeoJSON string, a path to
-a vector file, or a \code{terra::SpatVector} / \code{sf} / \code{sfc} / \code{sfg} object.}
+a vector file, a \code{terrio_vect}, or a \code{terra::SpatVector} / \code{sf} / \code{sfc} /
+\code{sfg} object.}
 
 \item{crs}{Optional CRS string (e.g. \code{"EPSG:4326"}, \code{"EPSG:3857"}, WKT) for
-\code{poly}. When \code{poly} and \code{r} have different non-empty CRSes, polygon
-vertices are reprojected into \code{r}'s CRS via \verb{terrio::crs::Transformer}.}
+\code{poly}.}
 
 \item{crop}{Logical: if \code{TRUE} (default), first window-crops \code{r} to \code{poly}'s
-bounding box before rasterizing the mask.}
+bounding box before masking.}
 
 \item{touches}{Logical: if \code{TRUE}, cells touched by polygon edges are kept
 inside \code{M} (\code{all_touched = TRUE}); if \code{FALSE} (default), only cells whose
@@ -26,12 +26,17 @@ centers fall inside \code{M} are retained.}
 }
 \value{
 A masked (and optionally cropped) \code{MaxentRaster} object with cells
-outside \code{M} set to \code{NA} / \code{nodata}.
+outside \code{M} set to \code{NA}.
 }
 \description{
 Clips and masks a \code{MaxentRaster} to an accessible calibration region (\code{M} in
-the BAM framework) without \code{GDAL}, \code{GEOS}, or \code{PROJ} system dependencies.
-Supports inline WKT (\code{"POLYGON ((...))"}, \code{"MULTIPOLYGON (((...)))"}), inline
-GeoJSON strings, vector file paths (\code{.geojson}, \code{.json}, \code{.shp}, \code{.fgb},
-\code{.kml}, \code{.gpkg}), or \code{terra::SpatVector} / \code{sf} polygon objects.
+the BAM framework) via \code{terrio} (\code{tr_vector()}, \code{tr_to_crs()}, \code{tr_rasterize()})
+or \code{terra} fallback.
+}
+\examples{
+if (requireNamespace("terrio", quietly = TRUE)) {
+  r <- maxent_rast(matrix(1:16, 4, 4), xmin = 0, ymin = 0, res = 1, crs = "EPSG:4326")
+  rm <- maxent_rast_mask(r, "POLYGON ((1 1, 3 1, 3 3, 1 3, 1 1))")
+  maxent_rast_info(rm)$nrows
+}
 }

@@ -5,6 +5,7 @@
 #   (d) `terra::SpatRaster`.
 .normalize_env_grids <- function(env_grids, nodata_value = -9999) {
   if (inherits(env_grids, "MaxentRaster") ||
+      inherits(env_grids, "terrio_rast") ||
       is.character(env_grids) ||
       inherits(env_grids, "SpatRaster")) {
     explicit_names <- if (is.character(env_grids)) names(env_grids) else NULL
@@ -142,24 +143,24 @@
 #'   }
 #' @export
 #' @examples
-#' \dontrun{
-#' library(maxentrust)
-#'
-#' data(example_occ_df)
-#' stack_path <- system.file("extdata", "stack_1_12_crop.rds",
-#'                           package = "maxentrust")
-#' example_rasters <- terra::unwrap(readRDS(stack_path))
-#'
+#' g1 <- maxent_grid_from_matrix(matrix(1:16, 4, 4), xll = 0, yll = 0, cellsize = 1, name = "bio1")
+#' g2 <- maxent_grid_from_matrix(matrix(16:1, 4, 4), xll = 0, yll = 0, cellsize = 1, name = "bio12")
+#' occ <- data.frame(long = c(0.5, 1.5, 2.5, 3.5, 2.5), lat = c(3.5, 2.5, 1.5, 0.5, 2.5))
+#' out_dir <- tempfile("mx_run_")
 #' result <- maxent_run(
-#'   species = "Abeillia_abeillei",
-#'   env_grids = example_rasters,
-#'   occ_df = example_occ_df,
-#'   output_dir = tempdir(),
-#'   lon_col = "long",
-#'   lat_col = "lat"
+#'   species = "Example_sp",
+#'   env_grids = list(bio1 = g1, bio12 = g2),
+#'   occ_df = occ,
+#'   output_dir = out_dir,
+#'   n_background = 16L,
+#'   types = "linear",
+#'   max_iter = 20L,
+#'   response_curves = FALSE,
+#'   pictures = FALSE,
+#'   verbose = FALSE
 #' )
-#' cat("AUC:", result$evaluation$auc, "\n")
-#' }
+#' result$evaluation$auc
+#' unlink(out_dir, recursive = TRUE)
 maxent_run <- function(species,
                        env_grids,
                        occ_df,

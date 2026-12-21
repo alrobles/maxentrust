@@ -1,26 +1,35 @@
+[workspace]
+members = [".", "core"]
+exclude = ["vendor"]
+resolver = "2"
+
 [package]
-name = "maxentrust"
-version = "0.3.0"
+name = "maxentrust-r"
+version = "0.4.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.88"
 license = "MIT"
 publish = false
 
 [lib]
-crate-type = ["staticlib", "lib"]
+name = "maxentrust"
+crate-type = ["staticlib"]
 
 [features]
-default = ["r-ffi", "terrio-fs", "parallel"]
-r-ffi = ["dep:savvy"]
-terrio-fs = ["dep:terrio"]
-parallel = ["dep:rayon"]
+default = ["parallel"]
+parallel = ["maxentrust/parallel"]
 
 [dependencies]
-rayon = { version = "1.12.0", optional = true }
-savvy = { version = "0.11.0", optional = true }
-terrio = { version = "0.13.1", default-features = false, optional = true }
+maxentrust = { path = "core", default-features = false }
+savvy = "0.11.0"
+
+[profile.dev]
+debug = false
+strip = "debuginfo"
+
+[profile.test]
+debug = false
+strip = "debuginfo"
 
 [profile.release]
-# Unwind allows savvy to catch unexpected panics from third-party crates
-# across the FFI boundary and turn them into R errors instead of aborting R.
 panic = "unwind"

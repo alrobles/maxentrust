@@ -16,3 +16,7 @@ Named list with \code{nrows}, \code{ncols}, \code{nlyrs}, \code{xmin}, \code{xma
 \description{
 Return Metadata of a \code{MaxentRaster}
 }
+\examples{
+r <- maxent_rast(matrix(1:4, 2, 2), xmin = 0, ymin = 0, res = 1)
+maxent_rast_info(r)$nlyrs
+}

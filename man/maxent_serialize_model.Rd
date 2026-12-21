@@ -18,7 +18,7 @@ Encodes the fitted model parameters, feature specifications, knots/bounds,
 normalizers, entropy, and feature contributions into a compact deterministic
 little-endian \verb{MXRS\\x01} \code{raw} vector suitable for cross-session persistence.
 Note that fitted \code{MaxentFeaturedSpace} pointers also carry an embedded
-\code{"maxentrust_raw"} attribute so \code{\link[base:saveRDS]{base::saveRDS()}} and \code{\link[base:readRDS]{base::readRDS()}} work
+\code{"maxentrust_raw"} attribute so \code{\link[base:readRDS]{base::saveRDS()}} and \code{\link[base:readRDS]{base::readRDS()}} work
 transparently without manual serialization calls.
 }
 \seealso{

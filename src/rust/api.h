@@ -49,9 +49,10 @@ SEXP savvy_ffi_project_cloglog__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, S
 SEXP savvy_ffi_project_cloglog_deprecated__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names);
 SEXP savvy_ffi_project_logistic__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names);
 SEXP savvy_ffi_project_logistic_deprecated__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names);
+SEXP savvy_ffi_project_rast_memory__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__rast, SEXP c_arg__scale);
+SEXP savvy_ffi_project_rast_stream__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__rast, SEXP c_arg__scale, SEXP c_arg__write_strip_fn);
 SEXP savvy_ffi_project_raw__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names);
 SEXP savvy_ffi_project_raw_deprecated__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names);
-SEXP savvy_ffi_project_terrio_rast__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__rast, SEXP c_arg__scale, SEXP c_arg__filename);
 SEXP savvy_ffi_raster_cells_from_xy_terrio__ffi(SEXP c_arg__rast, SEXP c_arg__xs, SEXP c_arg__ys);
 SEXP savvy_ffi_raster_sample_indices_terrio__ffi(SEXP c_arg__rast, SEXP c_arg__cells);
 SEXP savvy_ffi_read_lambdas__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__filename);
@@ -68,7 +69,6 @@ SEXP savvy_ffi_spatial_blocks__ffi(SEXP c_arg__xs, SEXP c_arg__ys, SEXP c_arg__k
 SEXP savvy_ffi_train__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__max_iter, SEXP c_arg__convergence, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation);
 SEXP savvy_ffi_unserialize_model__ffi(SEXP c_arg__raw_bytes);
 SEXP savvy_ffi_write_lambdas__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__filename);
-SEXP savvy_maxentrust_backend_info__ffi(void);
 SEXP savvy_rust_layer_name_from_path__ffi(SEXP c_arg__path);
 
 // methods and associated functions for CsvReader
@@ -113,20 +113,19 @@ SEXP savvy_Layer_info__ffi(SEXP self__);
 SEXP savvy_MaxentRaster_cells_from_xy__ffi(SEXP self__, SEXP c_arg__x, SEXP c_arg__y, SEXP c_arg__valid_only);
 SEXP savvy_MaxentRaster_crop__ffi(SEXP self__, SEXP c_arg__xmin, SEXP c_arg__xmax, SEXP c_arg__ymin, SEXP c_arg__ymax);
 SEXP savvy_MaxentRaster_extract_xy__ffi(SEXP self__, SEXP c_arg__x, SEXP c_arg__y);
-SEXP savvy_MaxentRaster_extract_xy_crs__ffi(SEXP self__, SEXP c_arg__x, SEXP c_arg__y, SEXP c_arg__src_crs);
 SEXP savvy_MaxentRaster_from_cells_matrix__ffi(SEXP c_arg__values, SEXP c_arg__rows, SEXP c_arg__cols, SEXP c_arg__nlyrs, SEXP c_arg__x_min, SEXP c_arg__y_min, SEXP c_arg__cell_size_x, SEXP c_arg__cell_size_y, SEXP c_arg__nodata, SEXP c_arg__crs_wkt, SEXP c_arg__names);
+SEXP savvy_MaxentRaster_from_r_stream__ffi(SEXP c_arg__rows, SEXP c_arg__cols, SEXP c_arg__nlyrs, SEXP c_arg__x_min, SEXP c_arg__y_min, SEXP c_arg__cell_size_x, SEXP c_arg__cell_size_y, SEXP c_arg__nodata, SEXP c_arg__crs_wkt, SEXP c_arg__names, SEXP c_arg__read_strip_fn, SEXP c_arg__source_obj);
 SEXP savvy_MaxentRaster_info__ffi(SEXP self__);
 SEXP savvy_MaxentRaster_is_in_memory__ffi(SEXP self__);
-SEXP savvy_MaxentRaster_mask_by_geometry__ffi(SEXP self__, SEXP c_arg__geom_input, SEXP c_arg__geom_crs, SEXP c_arg__crop_to_bbox, SEXP c_arg__touches);
-SEXP savvy_MaxentRaster_open__ffi(SEXP c_arg__paths);
-SEXP savvy_MaxentRaster_open_bands__ffi(SEXP c_arg__paths, SEXP c_arg__bands_1based, SEXP c_arg__names);
+SEXP savvy_MaxentRaster_open_asc__ffi(SEXP c_arg__paths);
+SEXP savvy_MaxentRaster_open_asc_bands__ffi(SEXP c_arg__paths, SEXP c_arg__bands_1based, SEXP c_arg__names);
 SEXP savvy_MaxentRaster_preview__ffi(SEXP self__, SEXP c_arg__max_dim, SEXP c_arg__method);
 SEXP savvy_MaxentRaster_read_rows__ffi(SEXP self__, SEXP c_arg__row_off, SEXP c_arg__nrows);
 SEXP savvy_MaxentRaster_set_names__ffi(SEXP self__, SEXP c_arg__names);
+SEXP savvy_MaxentRaster_source_obj__ffi(SEXP self__);
 SEXP savvy_MaxentRaster_valid_cells__ffi(SEXP self__);
-SEXP savvy_MaxentRaster_warp__ffi(SEXP self__, SEXP c_arg__target_crs, SEXP c_arg__res_x, SEXP c_arg__res_y, SEXP c_arg__method);
 SEXP savvy_MaxentRaster_with_names__ffi(SEXP self__, SEXP c_arg__names);
-SEXP savvy_MaxentRaster_write__ffi(SEXP self__, SEXP c_arg__path);
+SEXP savvy_MaxentRaster_write_asc__ffi(SEXP self__, SEXP c_arg__path);
 
 // methods and associated functions for Sample
 SEXP savvy_Sample_create__ffi(SEXP c_arg__point, SEXP c_arg__row, SEXP c_arg__col, SEXP c_arg__lat, SEXP c_arg__lon, SEXP c_arg__name);

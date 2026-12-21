@@ -22,16 +22,17 @@
 #' @return Invisibly returns a named list with all reported metrics.
 #' @export
 #' @examples
-#' \dontrun{
+#' eval_res <- maxent_evaluate(c(0.8, 0.9, 0.7), c(0.1, 0.2, 0.3, 0.4))
+#' contrib <- data.frame(name = c("bio1", "bio12"), contribution = c(70, 30))
+#' perm_imp <- data.frame(name = c("bio1", "bio12"), permutation_importance = c(65, 35))
 #' maxent_print_results(
 #'   species = "Sp1",
-#'   eval_result = maxent_evaluate(pres_preds, bg_preds),
+#'   eval_result = eval_res,
 #'   contributions_df = contrib,
 #'   perm_imp_df = perm_imp,
-#'   n_presence = length(pres_rows),
-#'   n_background = length(bg_rows)
+#'   n_presence = 3L,
+#'   n_background = 4L
 #' )
-#' }
 maxent_print_results <- function(species,
                                  eval_result,
                                  contributions_df,

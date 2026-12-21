@@ -6,10 +6,8 @@
 
 use crate::featured_space::FeaturedSpace;
 use crate::grid::GridFloatCore;
-#[cfg(feature = "terrio-fs")]
-use crate::provider::DEFAULT_TERRIO_STRIP_ROWS;
-#[cfg(feature = "terrio-fs")]
-use crate::spatial::RasterStack;
+use crate::provider::DEFAULT_RASTER_STRIP_ROWS;
+use crate::spatial_backend::SpatialBackend;
 
 /// Marginal response-curve evaluation series across `n_steps` increments of one variable.
 #[derive(Debug, Clone, PartialEq)]
@@ -155,14 +153,15 @@ fn compute_grid_stats(
 }
 
 /// Compute per-variable means over jointly-valid cells and `(min, max)` of `var_index`
-/// across a [`RasterStack`] by streaming bounded row strips.
-#[cfg(feature = "terrio-fs")]
+/// across a [`SpatialBackend`] by streaming bounded row strips.
 fn compute_raster_stats(
-    stack: &RasterStack,
+    backend: &dyn SpatialBackend,
     var_index: usize,
 ) -> Result<(Vec<f64>, f64, f64), String> {
-    let n_vars = stack.nlyr();
-    let step = DEFAULT_TERRIO_STRIP_ROWS.max(1);
+    let n_vars = backend.nlyrs();
+    let rows = backend.nrows();
+    let cols = backend.ncols();
+    let step = DEFAULT_RASTER_STRIP_ROWS.max(1);
 
     let mut sums = vec![0.0f64; n_vars];
     let mut valid_count = 0usize;
@@ -170,10 +169,10 @@ fn compute_raster_stats(
     let mut var_max = f64::NEG_INFINITY;
 
     let mut row_off = 0usize;
-    while row_off < stack.rows {
-        let nrows = step.min(stack.rows - row_off);
-        let raw = stack.read_row_strip_col_major(row_off, nrows)?;
-        let strip_cells = nrows * stack.cols;
+    while row_off < rows {
+        let nrows = step.min(rows - row_off);
+        let raw = backend.read_row_strip_col_major(row_off, nrows)?;
+        let strip_cells = nrows * cols;
 
         for i in 0..strip_cells {
             let mut all_valid = true;
@@ -326,17 +325,16 @@ pub fn marginal_deprecated(
     })
 }
 
-/// Generate a Java-compatible marginal response curve directly from a [`RasterStack`] (`MaxentRaster`).
-#[cfg(feature = "terrio-fs")]
+/// Generate a Java-compatible marginal response curve directly from a [`SpatialBackend`] (`MaxentRaster`).
 pub fn marginal_raster(
     model: &FeaturedSpace,
-    stack: &RasterStack,
+    backend: &dyn SpatialBackend,
     feature_names: &[String],
     var_index: usize,
     n_steps: usize,
 ) -> Result<ResponseCurveSeries, String> {
-    validate_grid_inputs(model, stack.nlyr(), feature_names, var_index, n_steps)?;
-    let (means, var_min, var_max) = compute_raster_stats(stack, var_index)?;
+    validate_grid_inputs(model, backend.nlyrs(), feature_names, var_index, n_steps)?;
+    let (means, var_min, var_max) = compute_raster_stats(backend, var_index)?;
     let (values, fm_col_major) =
         build_sweep_matrix_col_major(&means, var_index, var_min, var_max, n_steps);
     let predictions =
@@ -347,17 +345,16 @@ pub fn marginal_raster(
     })
 }
 
-/// Deprecated unnormalized marginal response curve from a [`RasterStack`].
-#[cfg(feature = "terrio-fs")]
+/// Deprecated unnormalized marginal response curve from a [`SpatialBackend`].
 pub fn marginal_raster_deprecated(
     model: &FeaturedSpace,
-    stack: &RasterStack,
+    backend: &dyn SpatialBackend,
     feature_names: &[String],
     var_index: usize,
     n_steps: usize,
 ) -> Result<ResponseCurveSeries, String> {
-    validate_grid_inputs(model, stack.nlyr(), feature_names, var_index, n_steps)?;
-    let (means, var_min, var_max) = compute_raster_stats(stack, var_index)?;
+    validate_grid_inputs(model, backend.nlyrs(), feature_names, var_index, n_steps)?;
+    let (means, var_min, var_max) = compute_raster_stats(backend, var_index)?;
     let (values, fm_col_major) =
         build_sweep_matrix_col_major(&means, var_index, var_min, var_max, n_steps);
     let predictions =
@@ -510,10 +507,9 @@ mod tests {
             assert!((curve.predictions[i] - fixed.predictions[i]).abs() < 1e-15);
         }
 
-        #[cfg(feature = "terrio-fs")]
         {
-            // RasterStack parity
-            let stack = RasterStack::from_layers_row_major(
+            use crate::spatial_backend::InMemorySpatialBackend;
+            let stack = InMemorySpatialBackend::from_layers_row_major(
                 3,
                 3,
                 0.0,

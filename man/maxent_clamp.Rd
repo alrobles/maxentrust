@@ -26,9 +26,8 @@ training. Values below \code{min} are set to \code{min}, values above \code{max}
 \code{max}. A clamping grid records the total absolute clamping at each cell.
 }
 \examples{
-\dontrun{
-result <- maxent_clamp(list(g1, g2), c(0, 50), c(30, 200))
-clamped <- result$clamped_grids
-clamp_mat <- maxent_grid_to_matrix(result$clamp_grid)
-}
+g1 <- maxent_grid_from_matrix(matrix(c(0, 10, 20, 40), 2, 2), 0, 0, 1, name = "bio1")
+g2 <- maxent_grid_from_matrix(matrix(c(10, 100, 150, 300), 2, 2), 0, 0, 1, name = "bio12")
+result <- maxent_clamp(list(g1, g2), c(5, 50), c(30, 200))
+maxent_grid_to_matrix(result$clamp_grid)
 }

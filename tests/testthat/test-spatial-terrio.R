@@ -1,6 +1,11 @@
-test_that("Rust + savvy + terrio backend initializes without GDAL", {
+test_that("Rust + savvy backend initializes without GDAL and detects terrio when installed", {
   info <- maxentrust_backend_info()
-  expect_equal(info$engine, "rust+savvy+terrio")
+  expected_engine <- if (requireNamespace("terrio", quietly = TRUE)) {
+    "rust+savvy+terrio"
+  } else {
+    "rust+savvy"
+  }
+  expect_equal(info$engine, expected_engine)
   expect_true(info$gdal_free)
 })
 
@@ -30,7 +35,11 @@ test_that("MaxentRaster reads ESRI ASCII golden fixtures and extracts coordinate
   expect_equal(as.numeric(pt_vals[1L, ]), as.numeric(vals[1L, ]), tolerance = 1e-6)
 })
 
-test_that("MaxentRaster writes and reloads multi-layer GeoTIFF and single-layer ASC via terrio", {
+test_that("MaxentRaster writes and reloads multi-layer GeoTIFF and single-layer ASC", {
+  skip_if(
+    !requireNamespace("terrio", quietly = TRUE) && !requireNamespace("terra", quietly = TRUE),
+    "Requires terrio or terra for GeoTIFF I/O"
+  )
   m <- matrix(c(1.5, 2.5, NA_real_, 4.5, 5.5, 6.5), nrow = 2L, ncol = 3L, byrow = TRUE)
   r <- maxent_rast(m, xmin = -105, ymin = 18, res = 0.25, names = "suitability")
   inf <- maxent_rast_info(r)
@@ -114,7 +123,11 @@ test_that("maxent_rast_crop subsets multi-layer stacks via pure-Rust window read
   expect_error(maxent_rast_crop(stack, c(50, 60, 50, 60)), "overlap")
 })
 
-test_that("maxent_rast_warp reprojects and resamples in pure Rust without PROJ/GDAL", {
+test_that("maxent_rast_warp reprojects and resamples via terrio or terra without system GDAL/PROJ when terrio is used", {
+  skip_if(
+    !requireNamespace("terrio", quietly = TRUE) && !requireNamespace("terra", quietly = TRUE),
+    "Requires terrio or terra for CRS warping"
+  )
   m <- matrix(seq(10, 88, by = 2), nrow = 5L, ncol = 8L, byrow = TRUE)
   r_geo <- maxent_rast(
     m,
@@ -158,4 +171,47 @@ test_that("maxent_rast_cells returns 1-based valid cell indices and coordinate c
     maxent_rast_cells(r, as.matrix(xy_df), valid_only = TRUE),
     c(1L, NA_integer_, 6L, NA_integer_)
   )
+})
+
+test_that("MaxentRaster interoperates directly with Package: terrio (terrio_rast and terrio_vect)", {
+  skip_if_not_installed("terrio")
+
+  m1 <- matrix(seq(10, 24, length.out = 20), nrow = 4L, ncol = 5L, byrow = TRUE)
+  m2 <- matrix(seq(500, 1200, length.out = 20), nrow = 4L, ncol = 5L, byrow = TRUE)
+  arr <- array(c(m1, m2), dim = c(4L, 5L, 2L))
+  tr <- terrio::tr_raster(
+    arr,
+    ext = c(xmin = -105, ymin = 15, xmax = -100, ymax = 19),
+    crs = "EPSG:4326",
+    names = c("bio1", "bio12")
+  )
+  tv <- terrio::tr_vector(
+    "POLYGON ((-104 16, -101 16, -101 18, -104 18, -104 16))",
+    crs = "EPSG:4326"
+  )
+
+  mr <- maxent_rast(tr)
+  expect_s3_class(mr, "MaxentRaster")
+  expect_equal(maxent_rast_info(mr)$names, c("bio1", "bio12"))
+
+  masked <- maxent_rast_mask(tr, tv, crop = TRUE)
+  expect_s3_class(masked, "MaxentRaster")
+  expect_lt(maxent_rast_info(masked)$nrows, 4L)
+
+  occ_xy <- cbind(c(-103.5, -102.5, -101.5), c(17.5, 16.5, 17.5))
+  cells <- maxent_rast_cells(tr, occ_xy)
+  samp_idx <- maxent_raster_sample_indices(tr, cells)
+  fs <- maxent_featured_space_from_rast(
+    tr,
+    sample_indices = samp_idx,
+    feature_types = "linear"
+  )
+  maxent_fit(fs, max_iter = 20L)
+
+  tmp_tif <- tempfile(fileext = ".tif")
+  on.exit(unlink(tmp_tif), add = TRUE)
+  pred <- maxent_project_rast(fs, tr, scale = "cloglog", filename = tmp_tif)
+  expect_false(pred$is_in_memory())
+  expect_equal(maxent_rast_info(pred)$names, "cloglog")
+  expect_equal(dim(maxent_rast_values(pred)), c(20L, 1L))
 })

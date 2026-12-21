@@ -23,7 +23,7 @@ the Maxent 3.4.4 engine with zero-copy R bindings via **savvy** and native
 GDAL/PROJ-free geospatial raster streaming via **terrio**.
 
 `maxentrust` provides 1:1 API parity with all 161 exported functions of
-`maxentcpp` (184 total exports in `v0.3.0`) while adding:
+`maxentcpp` (184 total exports in `v0.4.0`) while adding:
 
 - A native pure-Rust raster stack (`MaxentRaster` / `maxent_rast()`) capable of
   opening, cropping, accessible-area (`M`) polygon masking (`maxent_rast_mask()`),

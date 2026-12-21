@@ -31,7 +31,7 @@ NULL
 
 .maxent_get_spatraster_xptr <- function(rast) {
   slots <- methods::slotNames(rast)
-  for (nm in c("ptr", "pntr", "pnt")) {
+  for (nm in c("cpp", "ptr", "pntr", "pnt")) {
     if (nm %in% slots) {
       xp <- methods::slot(rast, nm)
       if (typeof(xp) == "externalptr") return(xp)
@@ -44,7 +44,7 @@ NULL
       }
     }
   }
-  stop("Could not locate SpatRaster external pointer slot ('ptr'/'pntr'/'pnt').")
+  stop("Could not locate SpatRaster external pointer slot ('cpp'/'ptr'/'pntr'/'pnt').")
 }
 
 .maxent_make_spatraster_stream <- function(rast) {
@@ -246,7 +246,8 @@ maxent_cos_lat_weights <- function(lat) {
 # Internal helper: compute per-valid-cell cos(lat) quadrature weights in exact
 # finite-stream cell order from raster row center latitudes.
 .maxent_raster_cos_lat_weights <- function(rast) {
-  if (inherits(rast, "MaxentRaster")) {
+  if (inherits(rast, "MaxentRaster") || inherits(rast, "terrio_rast")) {
+    rast <- maxent_rast(rast)
     inf <- rast$info()
     if (inf$nrows <= 0L || inf$ncols <= 0L) {
       return(numeric(0))
@@ -331,7 +332,7 @@ maxent_featured_space_from_rast <- function(
   }
 
   # 100% pure-Rust GDAL-free terrio path for MaxentRaster / file paths
-  if (inherits(rast, "MaxentRaster") || is.character(rast)) {
+  if (inherits(rast, "MaxentRaster") || inherits(rast, "terrio_rast") || is.character(rast)) {
     mr <- maxent_rast(rast)
     fs <- ffi_featured_space_from_terrio_rast(
       mr,
@@ -423,7 +424,7 @@ maxent_featured_space_from_rast <- function(
 maxent_raster_sample_indices <- function(rast, cells) {
   cells <- as.integer(cells)
 
-  if (inherits(rast, "MaxentRaster") || is.character(rast)) {
+  if (inherits(rast, "MaxentRaster") || inherits(rast, "terrio_rast") || is.character(rast)) {
     mr <- maxent_rast(rast)
     res <- ffi_raster_sample_indices_terrio(mr, cells)
     if (res$dropped > 0L) {
@@ -498,8 +499,8 @@ maxent_raster_sample_indices <- function(rast, cells) {
     stop("`occurrences` must be cells, a 2-column matrix, or a data.frame.")
   }
 
-  if (inherits(rast, "MaxentRaster")) {
-    return(ffi_raster_cells_from_xy_terrio(rast, xs, ys))
+  if (inherits(rast, "MaxentRaster") || inherits(rast, "terrio_rast")) {
+    return(ffi_raster_cells_from_xy_terrio(maxent_rast(rast), xs, ys))
   }
   terra::cellFromXY(rast, cbind(xs, ys))
 }
@@ -525,7 +526,7 @@ maxent_extract_occurrence_env_terra <- function(
     occurrences,
     lon_col = "longitude",
     lat_col = "latitude") {
-  if (inherits(rast, "MaxentRaster") || is.character(rast)) {
+  if (inherits(rast, "MaxentRaster") || inherits(rast, "terrio_rast") || is.character(rast)) {
     mr <- maxent_rast(rast)
     inf <- mr$info()
     cells <- .maxent_occurrences_to_cells(mr, occurrences, lon_col, lat_col)
@@ -612,7 +613,7 @@ maxent_train_terra <- function(
     min_deviation = 0.001,
     prior_offsets = NULL,
     area_weights = FALSE) {
-  if (inherits(rast, "MaxentRaster") || is.character(rast)) {
+  if (inherits(rast, "MaxentRaster") || inherits(rast, "terrio_rast") || is.character(rast)) {
     rast <- maxent_rast(rast)
   } else if (inherits(rast, "SpatRaster")) {
     if (!requireNamespace("terra", quietly = TRUE)) {

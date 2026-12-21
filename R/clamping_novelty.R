@@ -113,11 +113,10 @@ compute_mess_range <- function(grid_ptrs, var_mins, var_maxs) {
 #'   }
 #' @export
 #' @examples
-#' \dontrun{
-#' result <- maxent_clamp(list(g1, g2), c(0, 50), c(30, 200))
-#' clamped <- result$clamped_grids
-#' clamp_mat <- maxent_grid_to_matrix(result$clamp_grid)
-#' }
+#' g1 <- maxent_grid_from_matrix(matrix(c(0, 10, 20, 40), 2, 2), 0, 0, 1, name = "bio1")
+#' g2 <- maxent_grid_from_matrix(matrix(c(10, 100, 150, 300), 2, 2), 0, 0, 1, name = "bio12")
+#' result <- maxent_clamp(list(g1, g2), c(5, 50), c(30, 200))
+#' maxent_grid_to_matrix(result$clamp_grid)
 maxent_clamp <- function(env_grids, var_mins, var_maxs) {
   clamp_grids(env_grids, as.numeric(var_mins), as.numeric(var_maxs))
 }
@@ -152,15 +151,14 @@ maxent_variable_ranges <- function(env_grids) {
 #'   }
 #' @export
 #' @examples
-#' \dontrun{
+#' g1 <- maxent_grid_from_matrix(matrix(c(5, 15, 25, 35), 2, 2), 0, 0, 1, name = "temp")
+#' g2 <- maxent_grid_from_matrix(matrix(c(100, 150, 200, 250), 2, 2), 0, 0, 1, name = "precip")
 #' result <- maxent_mess(
 #'   list(g1, g2),
-#'   list(temp_train_vals, precip_train_vals),
+#'   list(c(10, 15, 20), c(120, 150, 180)),
 #'   c("temp", "precip")
 #' )
-#' mess_mat <- maxent_grid_to_matrix(result$mess_grid)
-#' mod_mat <- maxent_grid_to_matrix(result$mod_grid)
-#' }
+#' maxent_grid_to_matrix(result$mess_grid)
 maxent_mess <- function(env_grids, reference_values, feature_names) {
   compute_mess(env_grids, reference_values, as.character(feature_names))
 }

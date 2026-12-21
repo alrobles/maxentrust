@@ -49,7 +49,7 @@ compute_permutation_importance <- function(
     absence_rows,
     absence_cols,
     seed = 42L) {
-  if (inherits(grid_ptrs, "MaxentRaster") || inherits(grid_ptrs, "SpatRaster")) {
+  if (inherits(grid_ptrs, "MaxentRaster") || inherits(grid_ptrs, "terrio_rast") || inherits(grid_ptrs, "SpatRaster")) {
     rast <- maxent_rast(grid_ptrs)
     return(ffi_compute_permutation_importance_rast(
       fs_ptr,
@@ -109,7 +109,7 @@ compute_response_curve <- function(
     feature_names,
     var_index,
     n_steps = 100L) {
-  if (inherits(grid_ptrs, "MaxentRaster") || inherits(grid_ptrs, "SpatRaster")) {
+  if (inherits(grid_ptrs, "MaxentRaster") || inherits(grid_ptrs, "terrio_rast") || inherits(grid_ptrs, "SpatRaster")) {
     rast <- maxent_rast(grid_ptrs)
     return(ffi_compute_response_curve_rast(
       fs_ptr,
@@ -183,7 +183,7 @@ compute_response_curve_deprecated <- function(
     feature_names,
     var_index,
     n_steps = 100L) {
-  if (inherits(grid_ptrs, "MaxentRaster") || inherits(grid_ptrs, "SpatRaster")) {
+  if (inherits(grid_ptrs, "MaxentRaster") || inherits(grid_ptrs, "terrio_rast") || inherits(grid_ptrs, "SpatRaster")) {
     rast <- maxent_rast(grid_ptrs)
     return(ffi_compute_response_curve_deprecated_rast(
       fs_ptr,
@@ -263,12 +263,15 @@ compute_response_curve_fixed_deprecated <- function(
 #'   }
 #' @export
 #' @examples
-#' \dontrun{
-#' imp <- maxent_permutation_importance(
-#'   model, list(g1, g2), c("temp", "precip"),
-#'   pres_rows, pres_cols, abs_rows, abs_cols
+#' g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "temp")
+#' g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "precip")
+#' feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+#' fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+#' maxent_fit(fs, max_iter = 20L)
+#' maxent_permutation_importance(
+#'   fs, list(g1, g2), c("temp", "precip"),
+#'   c(2L, 2L, 2L), c(0L, 1L, 2L), c(0L, 0L, 1L), c(0L, 1L, 0L)
 #' )
-#' }
 maxent_permutation_importance <- function(
     model,
     env_grids,
@@ -306,9 +309,10 @@ maxent_permutation_importance <- function(
 #'   }
 #' @export
 #' @examples
-#' \dontrun{
-#' contrib <- maxent_percent_contribution(model, c("temp", "precip"))
-#' }
+#' feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+#' fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+#' maxent_fit(fs, max_iter = 20L)
+#' maxent_percent_contribution(fs, c("temp", "precip"))
 maxent_percent_contribution <- function(model, feature_names) {
   compute_percent_contribution(model, as.character(feature_names))
 }
@@ -333,11 +337,14 @@ maxent_percent_contribution <- function(model, feature_names) {
 #'   }
 #' @export
 #' @examples
-#' \dontrun{
-#' curve <- maxent_response_curve(
-#'   model, list(g1, g2), c("temp", "precip"), var_index = 0
+#' g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "temp")
+#' g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "precip")
+#' feats <- maxent_generate_features(list(temp = 1:9, precip = 9:1), "linear")
+#' fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+#' maxent_fit(fs, max_iter = 20L)
+#' maxent_response_curve(
+#'   fs, list(g1, g2), c("temp", "precip"), var_index = 0L, n_steps = 10L
 #' )
-#' }
 #' @seealso [maxent_response_curve_fixed()]
 maxent_response_curve <- function(
     model,

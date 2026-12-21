@@ -50,10 +50,15 @@ them as PNG files, replicating \code{density/ResponsePlot.java::makeplot()}.
 A full-size PNG and an optional thumbnail are written for every variable.
 }
 \examples{
-\dontrun{
-maxent_plot_response_curves(
-  model, list(g1, g2), c("bio1", "bio12"),
-  output_dir = tempdir(), species = "Sp1"
+g1 <- maxent_grid_from_matrix(matrix(1:9, 3, 3), 0, 0, 1, name = "bio1")
+g2 <- maxent_grid_from_matrix(matrix(9:1, 3, 3), 0, 0, 1, name = "bio12")
+feats <- maxent_generate_features(list(bio1 = 1:9, bio12 = 9:1), "linear")
+fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
+maxent_fit(fs, max_iter = 20L)
+out_dir <- tempfile("mx_rc_")
+paths <- maxent_plot_response_curves(
+  fs, list(g1, g2), c("bio1", "bio12"),
+  output_dir = out_dir, species = "Sp1", n_steps = 10L
 )
-}
+unlink(out_dir, recursive = TRUE)
 }

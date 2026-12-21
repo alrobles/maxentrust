@@ -32,10 +32,10 @@ permutation importance for each environmental variable, replicating
 \code{density/Runner.java::makeJackknifePlots()}.
 }
 \examples{
-\dontrun{
-maxent_plot_variable_importance(
-  contrib, perm_imp,
-  species = "Sp1", output_dir = tempdir()
-)
-}
+contrib <- data.frame(name = c("bio1", "bio12"), contribution = c(70, 30))
+perm_imp <- data.frame(name = c("bio1", "bio12"), permutation_importance = c(65, 35))
+out_dir <- tempfile("mx_vi_")
+p <- maxent_plot_variable_importance(contrib, perm_imp, species = "Sp1", output_dir = out_dir)
+file.exists(p)
+unlink(out_dir, recursive = TRUE)
 }

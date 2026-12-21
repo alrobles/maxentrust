@@ -297,6 +297,21 @@ NULL
   .savvy_wrap_GridFloat(.Call(savvy_ffi_project_logistic_deprecated__impl, `fs_ptr`, `grid_ptrs`, `feature_names`))
 }
 
+#' Project a trained `FeaturedSpace` over a `MaxentRaster` into memory.
+#' @noRd
+`ffi_project_rast_memory` <- function(`fs_ptr`, `rast`, `scale`) {
+  `rast` <- .savvy_extract_ptr(`rast`, "maxentrust::MaxentRaster")
+  .savvy_wrap_MaxentRaster(.Call(savvy_ffi_project_rast_memory__impl, `fs_ptr`, `rast`, `scale`))
+}
+
+#' Stream-project a trained `FeaturedSpace` over a `MaxentRaster` in bounded row strips,
+#' invoking `write_strip_fn(row_off_0based, nrows, f32_values_as_double)` per strip.
+#' @noRd
+`ffi_project_rast_stream` <- function(`fs_ptr`, `rast`, `scale`, `write_strip_fn`) {
+  `rast` <- .savvy_extract_ptr(`rast`, "maxentrust::MaxentRaster")
+  invisible(.Call(savvy_ffi_project_rast_stream__impl, `fs_ptr`, `rast`, `scale`, `write_strip_fn`))
+}
+
 #' @noRd
 `ffi_project_raw` <- function(`fs_ptr`, `grid_ptrs`, `feature_names`) {
   .savvy_wrap_GridFloat(.Call(savvy_ffi_project_raw__impl, `fs_ptr`, `grid_ptrs`, `feature_names`))
@@ -305,12 +320,6 @@ NULL
 #' @noRd
 `ffi_project_raw_deprecated` <- function(`fs_ptr`, `grid_ptrs`, `feature_names`) {
   .savvy_wrap_GridFloat(.Call(savvy_ffi_project_raw_deprecated__impl, `fs_ptr`, `grid_ptrs`, `feature_names`))
-}
-
-#' @noRd
-`ffi_project_terrio_rast` <- function(`fs_ptr`, `rast`, `scale`, `filename`) {
-  `rast` <- .savvy_extract_ptr(`rast`, "maxentrust::MaxentRaster")
-  .savvy_wrap_MaxentRaster(.Call(savvy_ffi_project_terrio_rast__impl, `fs_ptr`, `rast`, `scale`, `filename`))
 }
 
 #' @noRd
@@ -393,14 +402,6 @@ NULL
 #' @noRd
 `ffi_write_lambdas` <- function(`fs_ptr`, `filename`) {
   invisible(.Call(savvy_ffi_write_lambdas__impl, `fs_ptr`, `filename`))
-}
-
-#' Return Runtime Metadata for the Compiled Rust and `terrio` Backend
-#'
-#' @return Named list with `engine`, `terrio_version`, and `gdal_free`.
-#' @export
-`maxentrust_backend_info` <- function() {
-  .Call(savvy_maxentrust_backend_info__impl)
 }
 
 #' Internal FFI helper for `layer_name_from_path`.
@@ -727,12 +728,6 @@ class(`Layer`) <- c("maxentrust::Layer__bundle", "savvy_maxentrust__sealed")
   }
 }
 
-`MaxentRaster_extract_xy_crs` <- function(self) {
-  function(`x`, `y`, `src_crs`) {
-    .Call(savvy_MaxentRaster_extract_xy_crs__impl, `self`, `x`, `y`, `src_crs`)
-  }
-}
-
 `MaxentRaster_info` <- function(self) {
   function() {
     .Call(savvy_MaxentRaster_info__impl, `self`)
@@ -742,12 +737,6 @@ class(`Layer`) <- c("maxentrust::Layer__bundle", "savvy_maxentrust__sealed")
 `MaxentRaster_is_in_memory` <- function(self) {
   function() {
     .Call(savvy_MaxentRaster_is_in_memory__impl, `self`)
-  }
-}
-
-`MaxentRaster_mask_by_geometry` <- function(self) {
-  function(`geom_input`, `geom_crs`, `crop_to_bbox`, `touches`) {
-    .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_mask_by_geometry__impl, `self`, `geom_input`, `geom_crs`, `crop_to_bbox`, `touches`))
   }
 }
 
@@ -769,15 +758,15 @@ class(`Layer`) <- c("maxentrust::Layer__bundle", "savvy_maxentrust__sealed")
   }
 }
 
-`MaxentRaster_valid_cells` <- function(self) {
+`MaxentRaster_source_obj` <- function(self) {
   function() {
-    .Call(savvy_MaxentRaster_valid_cells__impl, `self`)
+    .Call(savvy_MaxentRaster_source_obj__impl, `self`)
   }
 }
 
-`MaxentRaster_warp` <- function(self) {
-  function(`target_crs`, `res_x`, `res_y`, `method`) {
-    .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_warp__impl, `self`, `target_crs`, `res_x`, `res_y`, `method`))
+`MaxentRaster_valid_cells` <- function(self) {
+  function() {
+    .Call(savvy_MaxentRaster_valid_cells__impl, `self`)
   }
 }
 
@@ -787,9 +776,9 @@ class(`Layer`) <- c("maxentrust::Layer__bundle", "savvy_maxentrust__sealed")
   }
 }
 
-`MaxentRaster_write` <- function(self) {
+`MaxentRaster_write_asc` <- function(self) {
   function(`path`) {
-    invisible(.Call(savvy_MaxentRaster_write__impl, `self`, `path`))
+    invisible(.Call(savvy_MaxentRaster_write_asc__impl, `self`, `path`))
   }
 }
 
@@ -799,24 +788,22 @@ class(`Layer`) <- c("maxentrust::Layer__bundle", "savvy_maxentrust__sealed")
   e$`cells_from_xy` <- `MaxentRaster_cells_from_xy`(ptr)
   e$`crop` <- `MaxentRaster_crop`(ptr)
   e$`extract_xy` <- `MaxentRaster_extract_xy`(ptr)
-  e$`extract_xy_crs` <- `MaxentRaster_extract_xy_crs`(ptr)
   e$`info` <- `MaxentRaster_info`(ptr)
   e$`is_in_memory` <- `MaxentRaster_is_in_memory`(ptr)
-  e$`mask_by_geometry` <- `MaxentRaster_mask_by_geometry`(ptr)
   e$`preview` <- `MaxentRaster_preview`(ptr)
   e$`read_rows` <- `MaxentRaster_read_rows`(ptr)
   e$`set_names` <- `MaxentRaster_set_names`(ptr)
+  e$`source_obj` <- `MaxentRaster_source_obj`(ptr)
   e$`valid_cells` <- `MaxentRaster_valid_cells`(ptr)
-  e$`warp` <- `MaxentRaster_warp`(ptr)
   e$`with_names` <- `MaxentRaster_with_names`(ptr)
-  e$`write` <- `MaxentRaster_write`(ptr)
+  e$`write_asc` <- `MaxentRaster_write_asc`(ptr)
 
   class(e) <- c("maxentrust::MaxentRaster", "MaxentRaster", "savvy_maxentrust__sealed")
   e
 }
 
 
-#' Pure-Rust GDAL-free multi-layer raster stack backed by `terrio`.
+#' Pure-Rust multi-layer raster stack (`InMemorySpatialBackend` or R `SpatialBackend` stream).
 #' @noRd
 `MaxentRaster` <- new.env(parent = emptyenv())
 
@@ -826,12 +813,16 @@ class(`Layer`) <- c("maxentrust::Layer__bundle", "savvy_maxentrust__sealed")
   .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_from_cells_matrix__impl, `values`, `rows`, `cols`, `nlyrs`, `x_min`, `y_min`, `cell_size_x`, `cell_size_y`, `nodata`, `crs_wkt`, `names`))
 }
 
-`MaxentRaster`$`open` <- function(`paths`) {
-  .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_open__impl, `paths`))
+`MaxentRaster`$`from_r_stream` <- function(`rows`, `cols`, `nlyrs`, `x_min`, `y_min`, `cell_size_x`, `cell_size_y`, `nodata`, `crs_wkt`, `names`, `read_strip_fn`, `source_obj`) {
+  .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_from_r_stream__impl, `rows`, `cols`, `nlyrs`, `x_min`, `y_min`, `cell_size_x`, `cell_size_y`, `nodata`, `crs_wkt`, `names`, `read_strip_fn`, `source_obj`))
 }
 
-`MaxentRaster`$`open_bands` <- function(`paths`, `bands_1based`, `names`) {
-  .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_open_bands__impl, `paths`, `bands_1based`, `names`))
+`MaxentRaster`$`open_asc` <- function(`paths`) {
+  .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_open_asc__impl, `paths`))
+}
+
+`MaxentRaster`$`open_asc_bands` <- function(`paths`, `bands_1based`, `names`) {
+  .savvy_wrap_MaxentRaster(.Call(savvy_MaxentRaster_open_asc_bands__impl, `paths`, `bands_1based`, `names`))
 }
 
 

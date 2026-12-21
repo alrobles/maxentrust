@@ -2,7 +2,7 @@
 % Please edit documentation in R/rast.R
 \name{maxent_rast_extract}
 \alias{maxent_rast_extract}
-\title{Extract Raster Values at Coordinates via Pure-Rust \code{terrio}}
+\title{Extract Raster Values at Coordinates}
 \usage{
 maxent_rast_extract(r, xy, xy_crs = NULL)
 }
@@ -10,19 +10,21 @@ maxent_rast_extract(r, xy, xy_crs = NULL)
 \item{r}{A \code{MaxentRaster} object (or input coercible via \code{\link[=maxent_rast]{maxent_rast()}}).}
 
 \item{xy}{Two-column matrix or \code{data.frame} of \verb{(x, y)} / \verb{(lon, lat)}
-coordinates, or a point \code{terra::SpatVector} / \code{sf} / \code{sfc} object.}
+coordinates, or a point \code{terra::SpatVector} / \code{sf} / \code{sfc} / \code{terrio_vect}
+object.}
 
 \item{xy_crs}{Optional CRS string (e.g. \code{"EPSG:4326"}, \code{"EPSG:3857"}, PROJ,
-or WKT) describing the coordinate reference system of \code{xy}. Automatically
-inferred when \code{xy} is a \code{SpatVector} or \code{sf}/\code{sfc} object and \code{xy_crs} is
-\code{NULL}.}
+or WKT) describing the coordinate reference system of \code{xy}.}
 }
 \value{
 Numeric matrix of dimension \verb{nrow(xy) x nlyrs}.
 }
 \description{
-Extracts cell values across all layers at \verb{(x, y)} coordinates using
-tile-sorted lookups over cached \code{LazyRaster} handles, optionally transforming
-input point coordinates from \code{xy_crs} into the raster's CRS on-the-fly via
-\verb{terrio::crs::Transformer}.
+Extracts cell values across all layers at \verb{(x, y)} coordinates, optionally
+transforming input point coordinates from \code{xy_crs} into the raster's CRS
+via \code{terrio::tr_transform_points()} (or \code{terra::project()}).
+}
+\examples{
+r <- maxent_rast(matrix(1:4, 2, 2, byrow = TRUE), xmin = 0, ymin = 0, res = 1, names = "v1")
+maxent_rast_extract(r, cbind(0.5, 1.5))
 }

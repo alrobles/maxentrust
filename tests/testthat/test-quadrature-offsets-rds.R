@@ -261,10 +261,14 @@ test_that("maxent_serialize_model/unserialize_model and cross-process saveRDS/re
 
   saveRDS(train_res, rds_in)
 
+  libs_rds <- file.path(tdir, "libpaths.rds")
+  saveRDS(.libPaths(), libs_rds)
+
   writeLines(c(
     "args <- commandArgs(trailingOnly = TRUE)",
-    "rds_in <- args[1]; rds_out <- args[2]; rds_gen2 <- args[3]; lam_out <- args[4]",
-    "f1 <- args[5]; f2 <- args[6]; f3 <- args[7]",
+    ".libPaths(readRDS(args[1L]))",
+    "rds_in <- args[2L]; rds_out <- args[3L]; rds_gen2 <- args[4L]; lam_out <- args[5L]",
+    "f1 <- args[6L]; f2 <- args[7L]; f3 <- args[8L]",
     "library(maxentrust)",
     "res2 <- readRDS(rds_in)",
     "m2 <- res2$model",
@@ -292,11 +296,12 @@ test_that("maxent_serialize_model/unserialize_model and cross-process saveRDS/re
   ), script_file)
 
   rscript_bin <- file.path(R.home("bin"), "Rscript")
-  env_vars <- paste0("R_LIBS=", paste(.libPaths(), collapse = .Platform$path.sep))
   status <- system2(
     rscript_bin,
-    args = c("--vanilla", script_file, rds_in, rds_out, rds_gen2, lam_file_child, f1, f2, f3),
-    env = env_vars,
+    args = c(
+      "--vanilla",
+      shQuote(c(script_file, libs_rds, rds_in, rds_out, rds_gen2, lam_file_child, f1, f2, f3))
+    ),
     stdout = TRUE,
     stderr = TRUE
   )
@@ -341,14 +346,14 @@ test_that("maxent_serialize_model/unserialize_model and cross-process saveRDS/re
   lam_check_script <- file.path(tdir, "verify_loaded_lambdas.R")
   writeLines(c(
     "args <- commandArgs(trailingOnly = TRUE)",
+    ".libPaths(c(readRDS(args[3]), .libPaths()))",
     "library(maxentrust)",
     "m <- readRDS(args[1])",
     "stopifnot(abs(maxent_model_entropy(m) - as.numeric(args[2])) < 1e-13)"
   ), lam_check_script)
   r_check <- system2(
     rscript_bin,
-    args = c("--vanilla", lam_check_script, rds_lam, sprintf("%.17g", ent_orig)),
-    env = env_vars,
+    args = c("--vanilla", shQuote(lam_check_script), shQuote(rds_lam), sprintf("%.17g", ent_orig), shQuote(libs_rds)),
     stdout = TRUE,
     stderr = TRUE
   )

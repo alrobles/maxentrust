@@ -44,6 +44,7 @@
                                       folds,
                                       categorical) {
   is_rast_input <- inherits(data, "MaxentRaster") ||
+    inherits(data, "terrio_rast") ||
     is.character(data) ||
     inherits(data, "SpatRaster")
 

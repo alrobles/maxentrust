@@ -22,7 +22,7 @@ RUSTC_VERSION="$(rustc --version 2>/dev/null)"
 if [ $? -ne 0 ] || [ -z "${RUSTC_VERSION}" ]; then
   echo "-------------- ERROR: CONFIGURATION FAILED --------------------"
   echo ""
-  echo "The rustc compiler is not available (rustc >= 1.90.0 required)."
+  echo "The rustc compiler is not available (rustc >= 1.88.0 required)."
   echo "https://www.rust-lang.org/tools/install"
   echo ""
   echo "---------------------------------------------------------------"
@@ -33,9 +33,9 @@ RUSTC_SEMVER="$(echo "${RUSTC_VERSION}" | sed -n 's/^rustc \([0-9][0-9]*\.[0-9][
 if [ -n "${RUSTC_SEMVER}" ]; then
   RUSTC_MAJOR="$(echo "${RUSTC_SEMVER}" | cut -d. -f1)"
   RUSTC_MINOR="$(echo "${RUSTC_SEMVER}" | cut -d. -f2)"
-  if [ "${RUSTC_MAJOR}" -lt 1 ] || { [ "${RUSTC_MAJOR}" -eq 1 ] && [ "${RUSTC_MINOR}" -lt 90 ]; }; then
+  if [ "${RUSTC_MAJOR}" -lt 1 ] || { [ "${RUSTC_MAJOR}" -eq 1 ] && [ "${RUSTC_MINOR}" -lt 88 ]; }; then
     echo "-------------- ERROR: CONFIGURATION FAILED --------------------"
-    echo "Found '${RUSTC_VERSION}', but maxentrust requires rustc >= 1.90.0."
+    echo "Found '${RUSTC_VERSION}', but maxentrust requires rustc >= 1.88.0."
     echo "---------------------------------------------------------------"
     exit 1
   fi
