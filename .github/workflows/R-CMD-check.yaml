@@ -54,6 +54,8 @@ jobs:
         with:
           dependencies: '"hard"'
           extra-packages: any::rcmdcheck, any::knitr, any::maxnet, any::png, any::rmarkdown, any::sf, any::spelling, any::terra, any::testthat
+          install-pandoc: true
+          install-quarto: false
 
       - uses: r-lib/actions/check-r-package@v2
         with:

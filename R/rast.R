@@ -220,6 +220,28 @@ maxentrust_backend_info <- function() {
 }
 
 .open_paths_via_terra <- function(paths, names = NULL) {
+  if (length(paths) > 1L) {
+    r0 <- terra::rast(paths[1L])
+    d0 <- c(terra::nrow(r0), terra::ncol(r0))
+    e0 <- as.vector(terra::ext(r0))
+    res0 <- terra::res(r0)
+    c0 <- trimws(terra::crs(r0))
+    tol <- 1e-6 * max(res0[1L], res0[2L], 1.0)
+    for (k in seq.int(2L, length(paths))) {
+      rk <- terra::rast(paths[k])
+      dk <- c(terra::nrow(rk), terra::ncol(rk))
+      ek <- as.vector(terra::ext(rk))
+      if (!identical(dk, d0) || max(abs(ek - e0)) > tol) {
+        stop(sprintf("Raster '%s' does not match reference grid dimensions/extent.", paths[k]), call. = FALSE)
+      }
+      ck <- trimws(terra::crs(rk))
+      if (nzchar(c0) || nzchar(ck)) {
+        if (nzchar(c0) != nzchar(ck) || !terra::same.crs(r0, rk)) {
+          stop(sprintf("CRS does not match reference grid for '%s'.", paths[k]), call. = FALSE)
+        }
+      }
+    }
+  }
   r <- terra::rast(paths)
   nr <- as.integer(terra::nrow(r))
   nc <- as.integer(terra::ncol(r))
@@ -635,7 +657,7 @@ maxent_write_rast <- function(r, filename) {
   }
   if (.has_terra()) {
     sr <- .maxent_rast_to_spatraster(r)
-    terra::writeRaster(sr, filename = out_path, overwrite = TRUE)
+    terra::writeRaster(sr, filename = out_path, overwrite = TRUE, datatype = "FLT8S")
     return(invisible(filename))
   }
   stop(
@@ -751,7 +773,8 @@ maxent_rast_warp <- function(r, crs, res = NULL, method = "bilinear") {
   if (.has_terra()) {
     sr <- .maxent_rast_to_spatraster(r)
     res_arg <- if (is.null(res_pair)) NULL else res_pair
-    sr_w <- terra::project(sr, y = as.character(crs)[1L], res = res_arg, method = m_chr)
+    m_terra <- switch(tolower(m_chr), nearest = "near", med = "median", tolower(m_chr))
+    sr_w <- terra::project(sr, y = as.character(crs)[1L], res = res_arg, method = m_terra)
     return(maxent_rast(sr_w))
   }
   stop(
@@ -952,11 +975,23 @@ maxent_rast_mask <- function(r, poly, crs = NULL, crop = TRUE, touches = FALSE) 
     } else {
       stop("Unsupported `poly` argument.", call. = FALSE)
     }
-    if (nzchar(crs_str) && !nzchar(terra::crs(sv))) {
+    if (nzchar(crs_str)) {
       terra::crs(sv) <- crs_str
     }
-    if (nzchar(terra::crs(sv)) && nzchar(trimws(inf$crs))) {
-      sv <- terra::project(sv, inf$crs)
+    v_crs_now <- trimws(terra::crs(sv))
+    r_crs_now <- trimws(inf$crs)
+    if (nzchar(v_crs_now) && !nzchar(r_crs_now)) {
+      stop(
+        sprintf("Target raster has no CRS defined; cannot reproject mask geometry from '%s'.", v_crs_now),
+        call. = FALSE
+      )
+    }
+    if (nzchar(v_crs_now) && nzchar(r_crs_now)) {
+      if (!terra::same.crs(sv, r_crs_now)) {
+        sv <- terra::project(sv, r_crs_now)
+      }
+    } else if (!nzchar(v_crs_now) && nzchar(r_crs_now)) {
+      terra::crs(sv) <- r_crs_now
     }
     se <- as.vector(terra::ext(sv))
     if (se[2L] <= inf$xmin || se[1L] >= inf$xmax || se[4L] <= inf$ymin || se[3L] >= inf$ymax) {
