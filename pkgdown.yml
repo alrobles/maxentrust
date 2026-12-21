@@ -3,7 +3,7 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   species-distribution-example: species-distribution-example.html
-last_built: 2026-12-21T05:56Z
+last_built: 2026-12-21T21:54Z
 urls:
   reference: https://alrobles.github.io/maxentrust/reference
   article: https://alrobles.github.io/maxentrust/articles
