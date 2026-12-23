@@ -5,6 +5,47 @@
 //! Zero changes to the R-facing API of `maxentrust`.
 
 use crate::featured_space::{ColSupport, FeaturedSpace};
+use crate::math::{dot_unrolled4, fast_exp_neg_slice};
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
+#[inline]
+fn weighted_sq_sum_unrolled4(w: &[f64], x: &[f64]) -> f64 {
+    let n = w.len().min(x.len());
+    let mut s0 = 0.0;
+    let mut s1 = 0.0;
+    let mut s2 = 0.0;
+    let mut s3 = 0.0;
+    let mut wc = w[..n].chunks_exact(4);
+    let mut xc = x[..n].chunks_exact(4);
+    for (wi, xi) in (&mut wc).zip(&mut xc) {
+        s0 += wi[0] * xi[0] * xi[0];
+        s1 += wi[1] * xi[1] * xi[1];
+        s2 += wi[2] * xi[2] * xi[2];
+        s3 += wi[3] * xi[3] * xi[3];
+    }
+    let mut rem = 0.0;
+    for (&wi, &xi) in wc.remainder().iter().zip(xc.remainder().iter()) {
+        rem += wi * xi * xi;
+    }
+    ((s0 + s1) + (s2 + s3)) + rem
+}
+
+#[inline]
+fn axpy_unrolled4(alpha: f64, x: &[f64], y: &mut [f64]) {
+    let n = x.len().min(y.len());
+    let mut xc = x[..n].chunks_exact(4);
+    let mut yc = y[..n].chunks_exact_mut(4);
+    for (xi, yi) in (&mut xc).zip(&mut yc) {
+        yi[0] += alpha * xi[0];
+        yi[1] += alpha * xi[1];
+        yi[2] += alpha * xi[2];
+        yi[3] += alpha * xi[3];
+    }
+    for (&xi, yi) in xc.remainder().iter().zip(yc.into_remainder().iter_mut()) {
+        *yi += alpha * xi;
+    }
+}
 
 impl FeaturedSpace {
     /// Exact multinomial log-likelihood at the occurrence presences:
@@ -92,6 +133,35 @@ impl FeaturedSpace {
         Ok((self.get_loss_fast(), self.get_l1_reg_fast()))
     }
 
+    /// Evaluate `(smooth_loss, l1_reg)` at `lambdas` without recomputing `O(N * J)` feature
+    /// expectations (ideal for backtracking line search trials).
+    pub fn eval_loss_only(&mut self, lambdas: &[f64]) -> Result<(f64, f64), String> {
+        let nf = self.features.len();
+        if lambdas.len() != nf {
+            return Err(format!("Expected {} lambdas, got {}", nf, lambdas.len()));
+        }
+        self.set_lambdas(lambdas)?;
+        self.set_linear_predictor()?;
+        let n = self.num_points;
+        if n == 0 {
+            self.linear_predictor_normalizer = 0.0;
+            self.density_normalizer = 0.0;
+            return Ok((self.get_loss_fast(), self.get_l1_reg_fast()));
+        }
+        let max_lp = self.linear_predictor[..n]
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
+        self.linear_predictor_normalizer = if max_lp.is_finite() { max_lp } else { 0.0 };
+        self.density_normalizer = fast_exp_neg_slice(
+            &self.linear_predictor[..n],
+            self.linear_predictor_normalizer,
+            self.bias_weights.as_deref().map(Vec::as_slice),
+            &mut self.density[..n],
+        );
+        Ok((self.get_loss_fast(), self.get_l1_reg_fast()))
+    }
+
     /// Resolve a column `j` into a centered vector `f_{.,j} - mu_j` of length `N`.
     fn fill_centered_col(&self, j: usize, out: &mut [f64]) -> Result<(), String> {
         let n = self.num_points;
@@ -166,14 +236,11 @@ impl FeaturedSpace {
         }
         let n = self.num_points;
         let inv_dn = 1.0 / self.density_normalizer;
+        let q: Vec<f64> = self.density[..n].iter().map(|&d| d * inv_dn).collect();
         let mut col_buf = vec![0.0; n];
         for (a, &j) in cols.iter().enumerate() {
             self.fill_centered_col(j, &mut col_buf)?;
-            let mut sum = 0.0;
-            for (i, &c) in col_buf.iter().enumerate() {
-                sum += (self.density[i] * inv_dn) * c * c;
-            }
-            diag_out[a] = sum;
+            diag_out[a] = weighted_sq_sum_unrolled4(&q, &col_buf);
         }
         Ok(())
     }
@@ -217,14 +284,47 @@ impl FeaturedSpace {
         for (i, p) in piv_buf.iter_mut().enumerate() {
             *p *= self.density[i] * inv_dn;
         }
+        #[cfg(feature = "parallel")]
+        if !self.feature_matrix.is_empty() && n.saturating_mul(targets.len()) >= 2_000_000 {
+            let fm = &self.feature_matrix;
+            let supports = &self.col_supports;
+            let exps = &self.expectations;
+            let par_res: Vec<f64> = targets
+                .par_iter()
+                .map(|&j| {
+                    let mu = exps[j];
+                    let mut col_buf = vec![0.0; n];
+                    match &supports[j] {
+                        ColSupport::BinaryOnes(ones) => {
+                            col_buf.fill(-mu);
+                            let one_val = 1.0 - mu;
+                            for &idx in ones {
+                                col_buf[idx as usize] = one_val;
+                            }
+                        }
+                        ColSupport::Sparse { idx, val } => {
+                            col_buf.fill(-mu);
+                            for (&i, &v) in idx.iter().zip(val.iter()) {
+                                col_buf[i as usize] = v - mu;
+                            }
+                        }
+                        ColSupport::Dense => {
+                            let col = &fm[j * n..(j + 1) * n];
+                            for (dst, &v) in col_buf.iter_mut().zip(col.iter()) {
+                                *dst = v - mu;
+                            }
+                        }
+                    }
+                    dot_unrolled4(&piv_buf, &col_buf)
+                })
+                .collect();
+            cov_out.copy_from_slice(&par_res);
+            return Ok(());
+        }
         let mut col_buf = vec![0.0; n];
         for (t, &j) in targets.iter().enumerate() {
             self.fill_centered_col(j, &mut col_buf)?;
-            let mut sum = 0.0;
-            for (&qp, &c) in piv_buf.iter().zip(col_buf.iter()) {
-                sum += qp * c;
-            }
-            cov_out[t] = sum;
+            cov_out[t] = dot_unrolled4(&piv_buf, &col_buf);
         }
         Ok(())
     }
@@ -271,24 +371,61 @@ impl FeaturedSpace {
 
         let n = self.num_points;
         let inv_dn = 1.0 / self.density_normalizer;
-        let mut q = vec![0.0; n];
-        for (qi, &di) in q.iter_mut().zip(self.density.iter().take(n)) {
-            *qi = di * inv_dn;
+        let sqrt_q: Vec<f64> = self.density[..n]
+            .iter()
+            .map(|&di| (di * inv_dn).max(0.0).sqrt())
+            .collect();
+
+        let mut scaled = vec![0.0; n * k];
+        for (a, &j) in cols.iter().enumerate() {
+            let col = &mut scaled[a * n..(a + 1) * n];
+            self.fill_centered_col(j, col)?;
+            for (dst, &sq) in col.iter_mut().zip(sqrt_q.iter()) {
+                *dst *= sq;
+            }
         }
 
-        let mut centered = vec![0.0; n * k];
-        for (a, &j) in cols.iter().enumerate() {
-            self.fill_centered_col(j, &mut centered[a * n..(a + 1) * n])?;
+        #[cfg(feature = "parallel")]
+        if n.saturating_mul(k).saturating_mul(k) >= 4_000_000 {
+            const CHUNK: usize = 2048;
+            let n_chunks = n.div_ceil(CHUNK);
+            let partials: Vec<Vec<f64>> = (0..n_chunks)
+                .into_par_iter()
+                .map(|c_idx| {
+                    let b = c_idx * CHUNK;
+                    let e = (b + CHUNK).min(n);
+                    let mut loc = vec![0.0; k * k];
+                    for a in 0..k {
+                        let sa = &scaled[a * n + b..a * n + e];
+                        for bb in a..k {
+                            let sb = &scaled[bb * n + b..bb * n + e];
+                            loc[bb * k + a] = dot_unrolled4(sa, sb);
+                        }
+                    }
+                    loc
+                })
+                .collect();
+            gram_out.fill(0.0);
+            for loc in partials {
+                for a in 0..k {
+                    for b in a..k {
+                        gram_out[b * k + a] += loc[b * k + a];
+                    }
+                }
+            }
+            for a in 0..k {
+                for b in (a + 1)..k {
+                    gram_out[a * k + b] = gram_out[b * k + a];
+                }
+            }
+            return Ok(());
         }
 
         for a in 0..k {
-            let ca = &centered[a * n..(a + 1) * n];
+            let sa = &scaled[a * n..(a + 1) * n];
             for b in a..k {
-                let cb = &centered[b * n..(b + 1) * n];
-                let mut sum = 0.0;
-                for i in 0..n {
-                    sum += q[i] * ca[i] * cb[i];
-                }
+                let sb = &scaled[b * n..(b + 1) * n];
+                let sum = dot_unrolled4(sa, sb);
                 gram_out[b * k + a] = sum;
                 gram_out[a * k + b] = sum;
             }
@@ -343,26 +480,18 @@ impl FeaturedSpace {
                 continue;
             }
             self.fill_centered_col(j, &mut col_buf)?;
-            for i in 0..n {
-                u[i] += va * col_buf[i];
-            }
+            axpy_unrolled4(va, &col_buf, &mut u);
         }
 
-        let mut u_bar = 0.0;
-        for i in 0..n {
-            u_bar += (self.density[i] * inv_dn) * u[i];
-        }
-        for ui in &mut u {
-            *ui -= u_bar;
+        let q: Vec<f64> = self.density[..n].iter().map(|&d| d * inv_dn).collect();
+        let u_bar = dot_unrolled4(&q, &u);
+        for (ui, &qi) in u.iter_mut().zip(q.iter()) {
+            *ui = (*ui - u_bar) * qi;
         }
 
         for (a, &j) in cols.iter().enumerate() {
             self.fill_centered_col(j, &mut col_buf)?;
-            let mut acc = 0.0;
-            for i in 0..n {
-                acc += (self.density[i] * inv_dn) * u[i] * col_buf[i];
-            }
-            out[a] = acc;
+            out[a] = dot_unrolled4(&u, &col_buf);
         }
         Ok(())
     }
@@ -407,7 +536,9 @@ mod tests {
         let nf = fs.num_features();
         let mut lam: Vec<f64> = (0..nf).map(|j| 0.05 * ((j as f64) - 1.5)).collect();
         let mut grad = vec![0.0; nf];
-        fs.eval_loss_and_grad(&lam, &[], &mut grad).unwrap();
+        let (s_full, r_full) = fs.eval_loss_and_grad(&lam, &[], &mut grad).unwrap();
+        let (s_only, r_only) = fs.eval_loss_only(&lam).unwrap();
+        assert!((s_full - s_only).abs() < 1e-14 && (r_full - r_only).abs() < 1e-14);
 
         let eps = 1e-6;
         for j in 0..nf {

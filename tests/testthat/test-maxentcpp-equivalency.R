@@ -308,8 +308,8 @@ test_that("maxentrust and maxentcpp agree to < 1e-10 across L, LQ, LQP, LQH, LQP
     ev_cpp <- .cpp_fn("maxent_evaluate")(pres_pred_cpp, abs_pred_cpp)
     expect_abs_equal(ev_rust, ev_cpp, tolerance = 1e-10, info = paste("evaluate:", spec_name))
 
-    # Percent contribution
-    pc_rust <- maxent_percent_contribution(fs_rust, var_names)
+    # Percent contribution (legacy |lambda| mode for maxentcpp parity)
+    pc_rust <- maxent_percent_contribution(fs_rust, var_names, method = "lambda")
     pc_cpp <- .cpp_fn("maxent_percent_contribution")(fs_cpp, var_names)
     expect_abs_equal(pc_rust, pc_cpp, tolerance = 1e-10, info = paste("percent_contribution:", spec_name))
 

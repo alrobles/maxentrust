@@ -5,7 +5,6 @@
 //! `maxentcpp/src/cpp/include/maxent/variable_importance.hpp` (originally
 //! `density/tools/PermutationImportance.java` and `Stats.auc()` in Java Maxent 3.4.4).
 
-use crate::feature::FeatureKind;
 use crate::featured_space::FeaturedSpace;
 use crate::grid::GridFloatCore;
 use crate::spatial_backend::SpatialBackend;
@@ -142,46 +141,73 @@ pub fn mann_whitney_auc(presence: &[f64], absence: &[f64]) -> f64 {
     (auc_sum as f64) / (2.0 * (tp as f64) * (tn as f64))
 }
 
-/// Compute lambda-magnitude percent contribution for each base environmental variable.
-///
-/// Mirrors `VariableImportance::percent_contribution` in `variable_importance.hpp`:
-/// sums `|lambda_j|` per source variable (splitting `Product` features 50/50 across
-/// `var_index` and `var_index2` when both are in bounds) and normalizes to sum to `100.0`
-/// (or `0.0` when all active lambdas are `0.0`).
+/// Method used to compute variable percent contribution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContributionMethod {
+    /// Classic Java Maxent accumulated regularized loss reduction (`Feature::contribution`).
+    Java,
+    /// Legacy `maxentcpp` magnitude sum (`|lambda_j|`).
+    LambdaMagnitude,
+}
+
+/// Compute variable percent contribution using Classic Java Maxent `Feature::contribution`
+/// (falling back to `|lambda_j|` when no training contributions are recorded).
 pub fn percent_contribution(
     model: &FeaturedSpace,
     feature_names: &[String],
 ) -> Result<Vec<ImportanceRow>, String> {
+    percent_contribution_with_method(model, feature_names, ContributionMethod::Java)
+}
+
+/// Compute variable percent contribution under an explicit [`ContributionMethod`].
+pub fn percent_contribution_with_method(
+    model: &FeaturedSpace,
+    feature_names: &[String],
+    method: ContributionMethod,
+) -> Result<Vec<ImportanceRow>, String> {
     let n_vars = feature_names.len();
     let mut contrib = vec![0.0f64; n_vars];
 
-    for arc in model.features() {
-        let f = arc
-            .read()
-            .map_err(|_| "MaxentFeature lock poisoned".to_string())?;
-        let abs_lambda = f.lambda().abs();
-        let Some(vidx) = f.var_index() else {
-            continue;
-        };
-        if vidx >= n_vars {
-            continue;
-        }
-
-        if matches!(f.kind, FeatureKind::Product { .. }) {
-            if let Some(vidx2) = f.var_index2()
-                && vidx2 < n_vars
-            {
-                contrib[vidx] += abs_lambda / 2.0;
-                contrib[vidx2] += abs_lambda / 2.0;
+    let accumulate = |use_java: bool, dst: &mut [f64]| -> Result<(), String> {
+        dst.fill(0.0);
+        for arc in model.features() {
+            let f = arc
+                .read()
+                .map_err(|_| "MaxentFeature lock poisoned".to_string())?;
+            let val = if use_java {
+                f.contribution().max(0.0)
             } else {
-                contrib[vidx] += abs_lambda;
+                f.lambda().abs()
+            };
+            let Some(vidx) = f.var_index() else {
+                continue;
+            };
+            if vidx >= n_vars {
+                continue;
             }
-        } else {
-            contrib[vidx] += abs_lambda;
+            if f.is_product() {
+                if let Some(vidx2) = f.var_index2()
+                    && vidx2 < n_vars
+                {
+                    dst[vidx] += val / 2.0;
+                    dst[vidx2] += val / 2.0;
+                } else {
+                    dst[vidx] += val;
+                }
+            } else {
+                dst[vidx] += val;
+            }
         }
+        Ok(())
+    };
+
+    accumulate(method == ContributionMethod::Java, &mut contrib)?;
+    let mut total: f64 = contrib.iter().sum();
+    if total <= 0.0 && method == ContributionMethod::Java {
+        accumulate(false, &mut contrib)?;
+        total = contrib.iter().sum();
     }
 
-    let total: f64 = contrib.iter().sum();
     let results = feature_names
         .iter()
         .enumerate()

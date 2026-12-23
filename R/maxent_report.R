@@ -55,8 +55,15 @@ maxent_print_results <- function(species,
   if (!is.null(eval_result$auc)) {
     cat(sprintf("  AUC             : %.4f\n", eval_result$auc))
   }
-  if (!is.null(fit_result$loss)) {
-    cat(sprintf("  Gain            : %.4f\n", fit_result$loss))
+  gain_val <- if (!is.null(fit_result$gain)) {
+    fit_result$gain
+  } else if (!is.null(fit_result$loss)) {
+    fit_result$loss
+  } else {
+    NULL
+  }
+  if (!is.null(gain_val)) {
+    cat(sprintf("  Gain            : %.4f\n", gain_val))
   }
   entropy_val <- if (!is.null(fit_result$entropy)) fit_result$entropy else NULL
   if (!is.null(entropy_val)) {
@@ -99,7 +106,7 @@ maxent_print_results <- function(species,
     n_test = as.integer(n_test),
     training_auc = eval_result$auc,
     test_auc = if (!is.null(test_eval_result)) test_eval_result$auc else NULL,
-    gain = fit_result$loss,
+    gain = gain_val,
     entropy = fit_result$entropy,
     contributions = contributions_df,
     perm_importance = perm_imp_df

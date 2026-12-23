@@ -12,7 +12,8 @@ maxent_sequential_fit(
   min_deviation = 0.001,
   parallel_update_frequency = 10L,
   disable_convergence_test = FALSE,
-  trajectory_iterations = integer(0)
+  trajectory_iterations = integer(0),
+  reg_schedule = getOption("maxentrust.reg_schedule", "uniform")
 )
 }
 \arguments{
@@ -38,6 +39,9 @@ per-iteration trajectory comparisons against Java goldens). Default \code{FALSE}
 
 \item{trajectory_iterations}{Integer vector of 1-based iteration indices at
 which to capture \verb{(loss, entropy, lambdas)} snapshots. May be empty.}
+
+\item{reg_schedule}{Character: regularization schedule, \code{"uniform"} (default)
+or \code{"java"} (Phillips & Dudik 2008 Table I sample-size-dependent schedule).}
 }
 \value{
 Named list with \code{loss}, \code{entropy}, \code{iterations}, \code{converged},

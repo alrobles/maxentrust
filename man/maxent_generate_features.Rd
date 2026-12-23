@@ -9,7 +9,9 @@ maxent_generate_features(
   types = c("linear", "quadratic", "product", "threshold", "hinge"),
   n_thresholds = 10L,
   n_hinges = 10L,
-  categorical = NULL
+  categorical = NULL,
+  n_samples = NULL,
+  java_compat = getOption("maxentrust.java_compat", FALSE)
 )
 }
 \arguments{
@@ -28,6 +30,13 @@ Defaults to all types.}
 treated as categorical. These variables will produce binary indicator
 features (one per distinct level) instead of continuous feature types.
 Default is \code{NULL} (all variables are continuous).}
+
+\item{n_samples}{Optional integer sample count used when \code{types} is
+\code{"auto"} or \code{"auto_3.3"}.}
+
+\item{java_compat}{Logical: if \code{TRUE}, use Classic Java Maxent 3.4.4 post-operation
+quadratic/product scaling, unique midpoint thresholds (when \code{n_thresholds} is
+omitted), and 49 hinge knots (when \code{n_hinges} is omitted).}
 }
 \value{
 Named list of external pointers to \code{MaxentFeature} objects.

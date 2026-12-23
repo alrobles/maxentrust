@@ -4,10 +4,39 @@
 //! `maxentcpp/src/cpp/include/maxent/response_curve.hpp` (originally
 //! `density/ResponsePlot.java` in Java Maxent 3.4.4).
 
+use std::collections::BTreeMap;
+
+use crate::feature::FeatureKind;
 use crate::featured_space::FeaturedSpace;
 use crate::grid::GridFloatCore;
 use crate::provider::DEFAULT_RASTER_STRIP_ROWS;
 use crate::spatial_backend::SpatialBackend;
+
+fn categorical_var_mask(model: &FeaturedSpace, n_vars: usize) -> Vec<bool> {
+    let mut mask = vec![false; n_vars];
+    for arc in model.features() {
+        if let Ok(f) = arc.read()
+            && matches!(f.kind, FeatureKind::Binary { .. })
+            && let Some(vi) = f.var_index()
+            && vi < n_vars
+        {
+            mask[vi] = true;
+        }
+    }
+    mask
+}
+
+fn modal_value_from_counts(counts: &BTreeMap<u64, (usize, f64)>) -> f64 {
+    let mut best_cnt = 0usize;
+    let mut best_val = 0.0;
+    for &(cnt, val) in counts.values() {
+        if cnt > best_cnt || (cnt == best_cnt && val < best_val) {
+            best_cnt = cnt;
+            best_val = val;
+        }
+    }
+    best_val
+}
 
 /// Marginal response-curve evaluation series across `n_steps` increments of one variable.
 #[derive(Debug, Clone, PartialEq)]
@@ -88,6 +117,7 @@ fn validate_fixed_inputs(
 /// across a slice of [`GridFloatCore`] grids.
 fn compute_grid_stats(
     env_grids: &[&GridFloatCore],
+    cat_mask: &[bool],
     var_index: usize,
 ) -> Result<(Vec<f64>, f64, f64), String> {
     let n_vars = env_grids.len();
@@ -106,6 +136,7 @@ fn compute_grid_stats(
     }
 
     let mut sums = vec![0.0f64; n_vars];
+    let mut cat_counts: Vec<BTreeMap<u64, (usize, f64)>> = vec![BTreeMap::new(); n_vars];
     let mut valid_count = 0usize;
     let mut var_min = f64::INFINITY;
     let mut var_max = f64::NEG_INFINITY;
@@ -124,7 +155,13 @@ fn compute_grid_stats(
             }
 
             for (k, g) in env_grids.iter().enumerate() {
-                sums[k] += g.get_value(r, c)? as f64;
+                let val = g.get_value(r, c)? as f64;
+                if cat_mask.get(k).copied().unwrap_or(false) {
+                    let entry = cat_counts[k].entry(val.to_bits()).or_insert((0, val));
+                    entry.0 += 1;
+                } else {
+                    sums[k] += val;
+                }
             }
 
             let v = env_grids[var_index].get_value(r, c)? as f64;
@@ -142,7 +179,11 @@ fn compute_grid_stats(
     if valid_count > 0 {
         let denom = valid_count as f64;
         for k in 0..n_vars {
-            means[k] = sums[k] / denom;
+            means[k] = if cat_mask.get(k).copied().unwrap_or(false) {
+                modal_value_from_counts(&cat_counts[k])
+            } else {
+                sums[k] / denom
+            };
         }
     } else {
         var_min = 0.0;
@@ -152,10 +193,11 @@ fn compute_grid_stats(
     Ok((means, var_min, var_max))
 }
 
-/// Compute per-variable means over jointly-valid cells and `(min, max)` of `var_index`
-/// across a [`SpatialBackend`] by streaming bounded row strips.
+/// Compute per-variable means (or modal category for `Binary` variables) over jointly-valid cells
+/// and `(min, max)` of `var_index` across a [`SpatialBackend`] by streaming bounded row strips.
 fn compute_raster_stats(
     backend: &dyn SpatialBackend,
+    cat_mask: &[bool],
     var_index: usize,
 ) -> Result<(Vec<f64>, f64, f64), String> {
     let n_vars = backend.nlyrs();
@@ -164,6 +206,7 @@ fn compute_raster_stats(
     let step = DEFAULT_RASTER_STRIP_ROWS.max(1);
 
     let mut sums = vec![0.0f64; n_vars];
+    let mut cat_counts: Vec<BTreeMap<u64, (usize, f64)>> = vec![BTreeMap::new(); n_vars];
     let mut valid_count = 0usize;
     let mut var_min = f64::INFINITY;
     let mut var_max = f64::NEG_INFINITY;
@@ -186,8 +229,14 @@ fn compute_raster_stats(
                 continue;
             }
 
-            for (k, sum_k) in sums.iter_mut().enumerate() {
-                *sum_k += raw[k * strip_cells + i];
+            for k in 0..n_vars {
+                let val = raw[k * strip_cells + i];
+                if cat_mask.get(k).copied().unwrap_or(false) {
+                    let entry = cat_counts[k].entry(val.to_bits()).or_insert((0, val));
+                    entry.0 += 1;
+                } else {
+                    sums[k] += val;
+                }
             }
 
             let v = raw[var_index * strip_cells + i];
@@ -207,7 +256,11 @@ fn compute_raster_stats(
     if valid_count > 0 {
         let denom = valid_count as f64;
         for k in 0..n_vars {
-            means[k] = sums[k] / denom;
+            means[k] = if cat_mask.get(k).copied().unwrap_or(false) {
+                modal_value_from_counts(&cat_counts[k])
+            } else {
+                sums[k] / denom
+            };
         }
     } else {
         var_min = 0.0;
@@ -293,7 +346,8 @@ pub fn marginal(
     n_steps: usize,
 ) -> Result<ResponseCurveSeries, String> {
     validate_grid_inputs(model, env_grids.len(), feature_names, var_index, n_steps)?;
-    let (means, var_min, var_max) = compute_grid_stats(env_grids, var_index)?;
+    let cat_mask = categorical_var_mask(model, env_grids.len());
+    let (means, var_min, var_max) = compute_grid_stats(env_grids, &cat_mask, var_index)?;
     let (values, fm_col_major) =
         build_sweep_matrix_col_major(&means, var_index, var_min, var_max, n_steps);
     let predictions =
@@ -314,7 +368,8 @@ pub fn marginal_deprecated(
     n_steps: usize,
 ) -> Result<ResponseCurveSeries, String> {
     validate_grid_inputs(model, env_grids.len(), feature_names, var_index, n_steps)?;
-    let (means, var_min, var_max) = compute_grid_stats(env_grids, var_index)?;
+    let cat_mask = categorical_var_mask(model, env_grids.len());
+    let (means, var_min, var_max) = compute_grid_stats(env_grids, &cat_mask, var_index)?;
     let (values, fm_col_major) =
         build_sweep_matrix_col_major(&means, var_index, var_min, var_max, n_steps);
     let predictions =
@@ -334,7 +389,8 @@ pub fn marginal_raster(
     n_steps: usize,
 ) -> Result<ResponseCurveSeries, String> {
     validate_grid_inputs(model, backend.nlyrs(), feature_names, var_index, n_steps)?;
-    let (means, var_min, var_max) = compute_raster_stats(backend, var_index)?;
+    let cat_mask = categorical_var_mask(model, backend.nlyrs());
+    let (means, var_min, var_max) = compute_raster_stats(backend, &cat_mask, var_index)?;
     let (values, fm_col_major) =
         build_sweep_matrix_col_major(&means, var_index, var_min, var_max, n_steps);
     let predictions =
@@ -354,7 +410,8 @@ pub fn marginal_raster_deprecated(
     n_steps: usize,
 ) -> Result<ResponseCurveSeries, String> {
     validate_grid_inputs(model, backend.nlyrs(), feature_names, var_index, n_steps)?;
-    let (means, var_min, var_max) = compute_raster_stats(backend, var_index)?;
+    let cat_mask = categorical_var_mask(model, backend.nlyrs());
+    let (means, var_min, var_max) = compute_raster_stats(backend, &cat_mask, var_index)?;
     let (values, fm_col_major) =
         build_sweep_matrix_col_major(&means, var_index, var_min, var_max, n_steps);
     let predictions =

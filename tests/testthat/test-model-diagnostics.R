@@ -82,12 +82,14 @@ test_that("Percent contribution splits product lambdas 50/50 and handles zero to
     0.5 * abs_lam[feat_names == "bio1_x_bio2"]
   tot <- expected_bio1 + expected_bio2
 
-  contrib <- maxent_percent_contribution(model, c("bio1", "bio2"))
+  contrib_lam <- maxent_percent_contribution(model, c("bio1", "bio2"), method = "lambda")
   expect_equal(
-    contrib$contribution,
+    contrib_lam$contribution,
     unname(100.0 * c(expected_bio1, expected_bio2) / tot),
     tolerance = 1e-12
   )
+  contrib_java <- maxent_percent_contribution(model, c("bio1", "bio2"), method = "java")
+  expect_equal(sum(contrib_java$contribution), 100.0, tolerance = 1e-12)
 })
 
 test_that("Permutation importance ranks informative variables, is reproducible, and supports MaxentRaster", {

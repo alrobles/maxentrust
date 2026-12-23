@@ -1,7 +1,8 @@
+SEXP savvy_ffi_autofeature_types__ffi(SEXP c_arg__n_samples, SEXP c_arg__include_threshold);
 SEXP savvy_ffi_clamp_grids__ffi(SEXP c_arg__grid_ptrs, SEXP c_arg__var_mins, SEXP c_arg__var_maxs);
 SEXP savvy_ffi_compute_mess__ffi(SEXP c_arg__grid_ptrs, SEXP c_arg__reference_values, SEXP c_arg__feature_names);
 SEXP savvy_ffi_compute_mess_range__ffi(SEXP c_arg__grid_ptrs, SEXP c_arg__var_mins, SEXP c_arg__var_maxs);
-SEXP savvy_ffi_compute_percent_contribution__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__feature_names);
+SEXP savvy_ffi_compute_percent_contribution__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__feature_names, SEXP c_arg__use_java_contrib);
 SEXP savvy_ffi_compute_permutation_importance__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names, SEXP c_arg__presence_rows, SEXP c_arg__presence_cols, SEXP c_arg__absence_rows, SEXP c_arg__absence_cols, SEXP c_arg__seed);
 SEXP savvy_ffi_compute_permutation_importance_rast__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__rast, SEXP c_arg__feature_names, SEXP c_arg__presence_rows, SEXP c_arg__presence_cols, SEXP c_arg__absence_rows, SEXP c_arg__absence_cols, SEXP c_arg__seed);
 SEXP savvy_ffi_compute_response_curve__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__grid_ptrs, SEXP c_arg__feature_names, SEXP c_arg__var_index, SEXP c_arg__n_steps);
@@ -37,7 +38,7 @@ SEXP savvy_ffi_featured_space_create__ffi(SEXP c_arg__num_points, SEXP c_arg__sa
 SEXP savvy_ffi_featured_space_from_callback__ffi(SEXP c_arg__num_points, SEXP c_arg__num_layers, SEXP c_arg__layer_names, SEXP c_arg__sample_indices, SEXP c_arg__feature_types, SEXP c_arg__n_thresholds, SEXP c_arg__n_hinges, SEXP c_arg__next_tile_fn, SEXP c_arg__reset_fn, SEXP c_arg__preserved_obj, SEXP c_arg__enable_streaming_eval, SEXP c_arg__use_cache);
 SEXP savvy_ffi_featured_space_from_terrio_rast__ffi(SEXP c_arg__rast, SEXP c_arg__sample_indices, SEXP c_arg__feature_types, SEXP c_arg__n_thresholds, SEXP c_arg__n_hinges, SEXP c_arg__enable_streaming_eval, SEXP c_arg__use_cache);
 SEXP savvy_ffi_featured_space_info__ffi(SEXP c_arg__fs_ptr);
-SEXP savvy_ffi_generate_features__ffi(SEXP c_arg__data_list, SEXP c_arg__feature_types, SEXP c_arg__n_thresholds, SEXP c_arg__n_hinges, SEXP c_arg__categorical_indices);
+SEXP savvy_ffi_generate_features__ffi(SEXP c_arg__data_list, SEXP c_arg__feature_types, SEXP c_arg__n_thresholds, SEXP c_arg__n_hinges, SEXP c_arg__categorical_indices, SEXP c_arg__java_scaling, SEXP c_arg__java_thresholds);
 SEXP savvy_ffi_get_entropy__ffi(SEXP c_arg__fs_ptr);
 SEXP savvy_ffi_get_loss__ffi(SEXP c_arg__fs_ptr);
 SEXP savvy_ffi_get_weights__ffi(SEXP c_arg__fs_ptr);
@@ -59,16 +60,16 @@ SEXP savvy_ffi_read_lambdas__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__filename);
 SEXP savvy_ffi_regularization_path__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__beta_multipliers, SEXP c_arg__max_iter, SEXP c_arg__convergence, SEXP c_arg__min_deviation, SEXP c_arg__warm_start);
 SEXP savvy_ffi_resolve_n_threads__ffi(SEXP c_arg__requested);
 SEXP savvy_ffi_seeded_sample_int__ffi(SEXP c_arg__n, SEXP c_arg__size, SEXP c_arg__replace, SEXP c_arg__seed);
-SEXP savvy_ffi_sequential_train__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__max_iter, SEXP c_arg__convergence, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation, SEXP c_arg__parallel_update_frequency, SEXP c_arg__disable_convergence_test, SEXP c_arg__trajectory_iterations);
+SEXP savvy_ffi_sequential_train__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__max_iter, SEXP c_arg__convergence, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation, SEXP c_arg__parallel_update_frequency, SEXP c_arg__disable_convergence_test, SEXP c_arg__trajectory_iterations, SEXP c_arg__java_schedule);
 SEXP savvy_ffi_serialize_model__ffi(SEXP c_arg__fs_ptr);
 SEXP savvy_ffi_set_bias_weights__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__bias_weights);
 SEXP savvy_ffi_set_prior_offsets__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__prior_offsets);
-SEXP savvy_ffi_set_sample_expectations__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation);
+SEXP savvy_ffi_set_sample_expectations__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation, SEXP c_arg__java_schedule);
 SEXP savvy_ffi_set_streaming_eval__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__enabled);
 SEXP savvy_ffi_spatial_blocks__ffi(SEXP c_arg__xs, SEXP c_arg__ys, SEXP c_arg__k, SEXP c_arg__nx, SEXP c_arg__ny, SEXP c_arg__method);
 SEXP savvy_ffi_train__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__max_iter, SEXP c_arg__convergence, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation);
 SEXP savvy_ffi_unserialize_model__ffi(SEXP c_arg__raw_bytes);
-SEXP savvy_ffi_write_lambdas__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__filename);
+SEXP savvy_ffi_write_lambdas__ffi(SEXP c_arg__fs_ptr, SEXP c_arg__filename, SEXP c_arg__java_format);
 SEXP savvy_rust_layer_name_from_path__ffi(SEXP c_arg__path);
 
 // methods and associated functions for CsvReader

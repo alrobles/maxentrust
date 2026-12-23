@@ -5,6 +5,7 @@ pub mod feature;
 pub mod featured_space;
 pub mod grid;
 pub mod importance;
+pub mod java_compat;
 pub mod kernels;
 pub mod layer;
 pub mod math;

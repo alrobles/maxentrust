@@ -53,6 +53,7 @@ pub struct SequentialParams {
     pub recent_change: usize,
     pub top_select: usize,
     pub disable_convergence_test: bool,
+    pub java_reg_schedule: bool,
 }
 
 impl Default for SequentialParams {
@@ -68,6 +69,7 @@ impl Default for SequentialParams {
             recent_change: 10,
             top_select: 5,
             disable_convergence_test: false,
+            java_reg_schedule: false,
         }
     }
 }
@@ -181,8 +183,11 @@ impl<'a> Sequential<'a> {
         observer: &mut O,
         trajectory_iterations: &[i32],
     ) -> Result<(TrainResult, Vec<SequentialSnapshot>), String> {
-        self.space
-            .set_sample_expectations(self.params.beta_multiplier, self.params.min_deviation)?;
+        self.space.set_sample_expectations_schedule(
+            self.params.beta_multiplier,
+            self.params.min_deviation,
+            self.params.java_reg_schedule,
+        )?;
         self.set_reg();
 
         let mut checkpoints: Vec<i32> = trajectory_iterations.to_vec();
@@ -285,12 +290,16 @@ impl<'a> Sequential<'a> {
 
     /// Build [`TrainResult`] reflecting the current optimizer and [`FeaturedSpace`] state.
     pub fn result(&self) -> Result<TrainResult, String> {
+        let null_l = self.space.null_loss();
+        let smooth_l = self.space.get_loss_fast();
         Ok(TrainResult {
             loss: self.final_loss,
             entropy: self.space.get_entropy(),
             iterations: self.iteration,
             converged: self.converged,
             lambdas: self.space.lambdas_slice().to_vec(),
+            gain: (null_l - self.final_loss).max(0.0),
+            unregularized_gain: null_l - smooth_l,
         })
     }
 
@@ -1278,6 +1287,7 @@ mod tests {
             hinge: true,
             n_thresholds: 6,
             n_hinges: 8,
+            ..FeatureConfig::default()
         };
         let raw_feats = FeatureGenerator::generate(
             &[

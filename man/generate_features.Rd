@@ -9,7 +9,9 @@ generate_features(
   feature_types = c("linear", "quadratic", "product", "threshold", "hinge"),
   n_thresholds = 10L,
   n_hinges = 10L,
-  categorical_indices = integer(0)
+  categorical_indices = integer(0),
+  n_samples = NULL,
+  java_compat = getOption("maxentrust.java_compat", FALSE)
 )
 }
 \arguments{
@@ -25,6 +27,13 @@ Defaults to all types.}
 
 \item{categorical_indices}{Integer vector of 0-based indices identifying
 which variables in \code{data_list} are categorical (default: empty).}
+
+\item{n_samples}{Optional integer sample count used when \code{feature_types} is
+\code{"auto"} or \code{"auto_3.3"}.}
+
+\item{java_compat}{Logical: if \code{TRUE}, use Classic Java Maxent 3.4.4 post-operation
+quadratic/product scaling, unique midpoint thresholds (when \code{n_thresholds} is
+omitted), and 49 hinge knots (when \code{n_hinges} is omitted).}
 }
 \value{
 Named list of external pointers to \code{MaxentFeature} objects.

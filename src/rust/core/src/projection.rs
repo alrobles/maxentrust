@@ -72,7 +72,7 @@ fn infer_feature_base_var_names(f: &Feature) -> (Option<String>, Option<String>)
             Some(nm.strip_suffix("_linear").unwrap_or(nm).to_string()),
             None,
         ),
-        FeatureKind::Quadratic => (
+        FeatureKind::Quadratic | FeatureKind::QuadraticJava { .. } => (
             Some(nm.strip_suffix("_quadratic").unwrap_or(nm).to_string()),
             None,
         ),
@@ -105,7 +105,7 @@ fn infer_feature_base_var_names(f: &Feature) -> (Option<String>, Option<String>)
                 (Some(nm.to_string()), None)
             }
         }
-        FeatureKind::Product { .. } => {
+        FeatureKind::Product { .. } | FeatureKind::ProductJava { .. } => {
             if let Some((v1, v2)) = nm.split_once("_x_")
                 && !v1.is_empty()
                 && !v2.is_empty()
@@ -158,7 +158,7 @@ impl ProjectionPlan {
             let mut inferred: Vec<Option<String>> = vec![None; n_env];
             // Pass 1: unambiguous unary / categorical features
             for f in &features {
-                if matches!(f.kind, FeatureKind::Product { .. }) {
+                if f.is_product() {
                     continue;
                 }
                 if let Some(vi) = f.var_index()
@@ -171,7 +171,7 @@ impl ProjectionPlan {
             }
             // Pass 2: fill any remaining slots from Product features
             for f in &features {
-                if !matches!(f.kind, FeatureKind::Product { .. }) {
+                if !f.is_product() {
                     continue;
                 }
                 let (v1_opt, v2_opt) = infer_feature_base_var_names(f);

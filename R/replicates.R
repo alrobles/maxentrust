@@ -84,7 +84,8 @@ maxent_cross_validate <- function(env_vals,
       env_vals,
       types = types,
       n_hinges = n_hinges,
-      categorical = categorical
+      categorical = categorical,
+      n_samples = length(train_occ_idx)
     )
 
     train_fs <- maxent_featured_space(
@@ -95,9 +96,26 @@ maxent_cross_validate <- function(env_vals,
     )
     train_fit <- maxent_fit(train_fs, max_iter = as.integer(max_iter))
 
+    env_mat <- as.matrix(do.call(cbind, env_vals))
+    storage.mode(env_mat) <- "double"
+    test_scores <- ffi_predict_env_raw_java(train_fs, env_mat)
+    bg_mask <- rep(TRUE, num_points)
+    bg_mask[sample_indices + 1L] <- FALSE
+    test_eval <- maxent_evaluate(
+      test_scores[test_occ_idx + 1L],
+      test_scores[bg_mask]
+    )
+    test_ipp <- maxent_ipp_loglik(
+      test_scores[test_occ_idx + 1L],
+      test_scores,
+      weights = if (length(bw) > 0) bw else NULL
+    )
+
     fold_results[[fold]] <- list(
       fold = fold,
-      train_gain = train_fit$loss,
+      train_gain = train_fit$gain,
+      test_gain = test_ipp$test_gain,
+      test_auc = test_eval$auc,
       n_train = length(train_occ_idx),
       n_test = length(test_occ_idx),
       lambdas = train_fit$lambdas
@@ -105,10 +123,14 @@ maxent_cross_validate <- function(env_vals,
   }
 
   train_gains <- vapply(fold_results, `[[`, numeric(1), "train_gain")
+  test_gains <- vapply(fold_results, `[[`, numeric(1), "test_gain")
+  test_aucs <- vapply(fold_results, `[[`, numeric(1), "test_auc")
 
   summary_df <- data.frame(
     fold = c(seq_len(k), NA),
     train_gain = c(train_gains, mean(train_gains, na.rm = TRUE)),
+    test_gain = c(test_gains, mean(test_gains, na.rm = TRUE)),
+    test_auc = c(test_aucs, mean(test_aucs, na.rm = TRUE)),
     statistic = c(rep("fold", k), "mean"),
     stringsAsFactors = FALSE
   )
@@ -211,7 +233,8 @@ maxent_replicate <- function(env_vals,
       env_vals,
       types = types,
       n_hinges = n_hinges,
-      categorical = categorical
+      categorical = categorical,
+      n_samples = length(rep_occ_idx)
     )
 
     fs <- maxent_featured_space(
@@ -224,7 +247,7 @@ maxent_replicate <- function(env_vals,
 
     replicate_results[[rep_i]] <- list(
       replicate = rep_i,
-      train_gain = fit$loss,
+      train_gain = fit$gain,
       lambdas = fit$lambdas
     )
   }

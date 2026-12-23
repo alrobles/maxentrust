@@ -39,6 +39,11 @@ SEXP handle_result(SEXP res_) {
     return (SEXP)res;
 }
 
+SEXP savvy_ffi_autofeature_types__impl(SEXP c_arg__n_samples, SEXP c_arg__include_threshold) {
+    SEXP res = savvy_ffi_autofeature_types__ffi(c_arg__n_samples, c_arg__include_threshold);
+    return handle_result(res);
+}
+
 SEXP savvy_ffi_clamp_grids__impl(SEXP c_arg__grid_ptrs, SEXP c_arg__var_mins, SEXP c_arg__var_maxs) {
     SEXP res = savvy_ffi_clamp_grids__ffi(c_arg__grid_ptrs, c_arg__var_mins, c_arg__var_maxs);
     return handle_result(res);
@@ -54,8 +59,8 @@ SEXP savvy_ffi_compute_mess_range__impl(SEXP c_arg__grid_ptrs, SEXP c_arg__var_m
     return handle_result(res);
 }
 
-SEXP savvy_ffi_compute_percent_contribution__impl(SEXP c_arg__fs_ptr, SEXP c_arg__feature_names) {
-    SEXP res = savvy_ffi_compute_percent_contribution__ffi(c_arg__fs_ptr, c_arg__feature_names);
+SEXP savvy_ffi_compute_percent_contribution__impl(SEXP c_arg__fs_ptr, SEXP c_arg__feature_names, SEXP c_arg__use_java_contrib) {
+    SEXP res = savvy_ffi_compute_percent_contribution__ffi(c_arg__fs_ptr, c_arg__feature_names, c_arg__use_java_contrib);
     return handle_result(res);
 }
 
@@ -234,8 +239,8 @@ SEXP savvy_ffi_featured_space_info__impl(SEXP c_arg__fs_ptr) {
     return handle_result(res);
 }
 
-SEXP savvy_ffi_generate_features__impl(SEXP c_arg__data_list, SEXP c_arg__feature_types, SEXP c_arg__n_thresholds, SEXP c_arg__n_hinges, SEXP c_arg__categorical_indices) {
-    SEXP res = savvy_ffi_generate_features__ffi(c_arg__data_list, c_arg__feature_types, c_arg__n_thresholds, c_arg__n_hinges, c_arg__categorical_indices);
+SEXP savvy_ffi_generate_features__impl(SEXP c_arg__data_list, SEXP c_arg__feature_types, SEXP c_arg__n_thresholds, SEXP c_arg__n_hinges, SEXP c_arg__categorical_indices, SEXP c_arg__java_scaling, SEXP c_arg__java_thresholds) {
+    SEXP res = savvy_ffi_generate_features__ffi(c_arg__data_list, c_arg__feature_types, c_arg__n_thresholds, c_arg__n_hinges, c_arg__categorical_indices, c_arg__java_scaling, c_arg__java_thresholds);
     return handle_result(res);
 }
 
@@ -344,8 +349,8 @@ SEXP savvy_ffi_seeded_sample_int__impl(SEXP c_arg__n, SEXP c_arg__size, SEXP c_a
     return handle_result(res);
 }
 
-SEXP savvy_ffi_sequential_train__impl(SEXP c_arg__fs_ptr, SEXP c_arg__max_iter, SEXP c_arg__convergence, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation, SEXP c_arg__parallel_update_frequency, SEXP c_arg__disable_convergence_test, SEXP c_arg__trajectory_iterations) {
-    SEXP res = savvy_ffi_sequential_train__ffi(c_arg__fs_ptr, c_arg__max_iter, c_arg__convergence, c_arg__beta_multiplier, c_arg__min_deviation, c_arg__parallel_update_frequency, c_arg__disable_convergence_test, c_arg__trajectory_iterations);
+SEXP savvy_ffi_sequential_train__impl(SEXP c_arg__fs_ptr, SEXP c_arg__max_iter, SEXP c_arg__convergence, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation, SEXP c_arg__parallel_update_frequency, SEXP c_arg__disable_convergence_test, SEXP c_arg__trajectory_iterations, SEXP c_arg__java_schedule) {
+    SEXP res = savvy_ffi_sequential_train__ffi(c_arg__fs_ptr, c_arg__max_iter, c_arg__convergence, c_arg__beta_multiplier, c_arg__min_deviation, c_arg__parallel_update_frequency, c_arg__disable_convergence_test, c_arg__trajectory_iterations, c_arg__java_schedule);
     return handle_result(res);
 }
 
@@ -364,8 +369,8 @@ SEXP savvy_ffi_set_prior_offsets__impl(SEXP c_arg__fs_ptr, SEXP c_arg__prior_off
     return handle_result(res);
 }
 
-SEXP savvy_ffi_set_sample_expectations__impl(SEXP c_arg__fs_ptr, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation) {
-    SEXP res = savvy_ffi_set_sample_expectations__ffi(c_arg__fs_ptr, c_arg__beta_multiplier, c_arg__min_deviation);
+SEXP savvy_ffi_set_sample_expectations__impl(SEXP c_arg__fs_ptr, SEXP c_arg__beta_multiplier, SEXP c_arg__min_deviation, SEXP c_arg__java_schedule) {
+    SEXP res = savvy_ffi_set_sample_expectations__ffi(c_arg__fs_ptr, c_arg__beta_multiplier, c_arg__min_deviation, c_arg__java_schedule);
     return handle_result(res);
 }
 
@@ -389,8 +394,8 @@ SEXP savvy_ffi_unserialize_model__impl(SEXP c_arg__raw_bytes) {
     return handle_result(res);
 }
 
-SEXP savvy_ffi_write_lambdas__impl(SEXP c_arg__fs_ptr, SEXP c_arg__filename) {
-    SEXP res = savvy_ffi_write_lambdas__ffi(c_arg__fs_ptr, c_arg__filename);
+SEXP savvy_ffi_write_lambdas__impl(SEXP c_arg__fs_ptr, SEXP c_arg__filename, SEXP c_arg__java_format) {
+    SEXP res = savvy_ffi_write_lambdas__ffi(c_arg__fs_ptr, c_arg__filename, c_arg__java_format);
     return handle_result(res);
 }
 
@@ -641,10 +646,11 @@ SEXP savvy_Sample_set_feature__impl(SEXP self__, SEXP c_arg__feature_name, SEXP 
 
 
 static const R_CallMethodDef CallEntries[] = {
+    {"savvy_ffi_autofeature_types__impl", (DL_FUNC) &savvy_ffi_autofeature_types__impl, 2},
     {"savvy_ffi_clamp_grids__impl", (DL_FUNC) &savvy_ffi_clamp_grids__impl, 3},
     {"savvy_ffi_compute_mess__impl", (DL_FUNC) &savvy_ffi_compute_mess__impl, 3},
     {"savvy_ffi_compute_mess_range__impl", (DL_FUNC) &savvy_ffi_compute_mess_range__impl, 3},
-    {"savvy_ffi_compute_percent_contribution__impl", (DL_FUNC) &savvy_ffi_compute_percent_contribution__impl, 2},
+    {"savvy_ffi_compute_percent_contribution__impl", (DL_FUNC) &savvy_ffi_compute_percent_contribution__impl, 3},
     {"savvy_ffi_compute_permutation_importance__impl", (DL_FUNC) &savvy_ffi_compute_permutation_importance__impl, 8},
     {"savvy_ffi_compute_permutation_importance_rast__impl", (DL_FUNC) &savvy_ffi_compute_permutation_importance_rast__impl, 8},
     {"savvy_ffi_compute_response_curve__impl", (DL_FUNC) &savvy_ffi_compute_response_curve__impl, 5},
@@ -680,7 +686,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"savvy_ffi_featured_space_from_callback__impl", (DL_FUNC) &savvy_ffi_featured_space_from_callback__impl, 12},
     {"savvy_ffi_featured_space_from_terrio_rast__impl", (DL_FUNC) &savvy_ffi_featured_space_from_terrio_rast__impl, 7},
     {"savvy_ffi_featured_space_info__impl", (DL_FUNC) &savvy_ffi_featured_space_info__impl, 1},
-    {"savvy_ffi_generate_features__impl", (DL_FUNC) &savvy_ffi_generate_features__impl, 5},
+    {"savvy_ffi_generate_features__impl", (DL_FUNC) &savvy_ffi_generate_features__impl, 7},
     {"savvy_ffi_get_entropy__impl", (DL_FUNC) &savvy_ffi_get_entropy__impl, 1},
     {"savvy_ffi_get_loss__impl", (DL_FUNC) &savvy_ffi_get_loss__impl, 1},
     {"savvy_ffi_get_weights__impl", (DL_FUNC) &savvy_ffi_get_weights__impl, 1},
@@ -702,16 +708,16 @@ static const R_CallMethodDef CallEntries[] = {
     {"savvy_ffi_regularization_path__impl", (DL_FUNC) &savvy_ffi_regularization_path__impl, 6},
     {"savvy_ffi_resolve_n_threads__impl", (DL_FUNC) &savvy_ffi_resolve_n_threads__impl, 1},
     {"savvy_ffi_seeded_sample_int__impl", (DL_FUNC) &savvy_ffi_seeded_sample_int__impl, 4},
-    {"savvy_ffi_sequential_train__impl", (DL_FUNC) &savvy_ffi_sequential_train__impl, 8},
+    {"savvy_ffi_sequential_train__impl", (DL_FUNC) &savvy_ffi_sequential_train__impl, 9},
     {"savvy_ffi_serialize_model__impl", (DL_FUNC) &savvy_ffi_serialize_model__impl, 1},
     {"savvy_ffi_set_bias_weights__impl", (DL_FUNC) &savvy_ffi_set_bias_weights__impl, 2},
     {"savvy_ffi_set_prior_offsets__impl", (DL_FUNC) &savvy_ffi_set_prior_offsets__impl, 2},
-    {"savvy_ffi_set_sample_expectations__impl", (DL_FUNC) &savvy_ffi_set_sample_expectations__impl, 3},
+    {"savvy_ffi_set_sample_expectations__impl", (DL_FUNC) &savvy_ffi_set_sample_expectations__impl, 4},
     {"savvy_ffi_set_streaming_eval__impl", (DL_FUNC) &savvy_ffi_set_streaming_eval__impl, 2},
     {"savvy_ffi_spatial_blocks__impl", (DL_FUNC) &savvy_ffi_spatial_blocks__impl, 6},
     {"savvy_ffi_train__impl", (DL_FUNC) &savvy_ffi_train__impl, 5},
     {"savvy_ffi_unserialize_model__impl", (DL_FUNC) &savvy_ffi_unserialize_model__impl, 1},
-    {"savvy_ffi_write_lambdas__impl", (DL_FUNC) &savvy_ffi_write_lambdas__impl, 2},
+    {"savvy_ffi_write_lambdas__impl", (DL_FUNC) &savvy_ffi_write_lambdas__impl, 3},
     {"savvy_rust_layer_name_from_path__impl", (DL_FUNC) &savvy_rust_layer_name_from_path__impl, 1},
     {"savvy_CsvReader_close__impl", (DL_FUNC) &savvy_CsvReader_close__impl, 1},
     {"savvy_CsvReader_headers__impl", (DL_FUNC) &savvy_CsvReader_headers__impl, 1},

@@ -604,6 +604,7 @@ impl FeatureClassSpec {
             hinge: false,
             n_thresholds,
             n_hinges,
+            ..FeatureConfig::default()
         };
         for raw in raw_types {
             let trimmed = raw.trim();
@@ -1580,6 +1581,7 @@ mod tests {
             hinge: true,
             n_thresholds: 10,
             n_hinges: 12,
+            ..FeatureConfig::default()
         };
         let raw_feats = FeatureGenerator::generate_shared(&cols, &cfg, &[]);
         let arc_feats: Vec<Arc<RwLock<crate::feature::Feature>>> = raw_feats

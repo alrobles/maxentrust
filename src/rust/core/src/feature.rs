@@ -19,6 +19,10 @@ pub struct FeatureConfig {
     pub n_thresholds: usize,
     /// Number of interior hinge knots per continuous variable.
     pub n_hinges: usize,
+    /// Use Java Maxent post-operation scaling (`x^2` and `x*y`) for quadratic/product features.
+    pub java_scaling: bool,
+    /// Place threshold knots at midpoints of unique sorted values when `true`.
+    pub java_thresholds: bool,
 }
 
 impl Default for FeatureConfig {
@@ -31,6 +35,8 @@ impl Default for FeatureConfig {
             hinge: true,
             n_thresholds: 10,
             n_hinges: 10,
+            java_scaling: false,
+            java_thresholds: false,
         }
     }
 }
@@ -51,6 +57,8 @@ impl FeatureConfig {
             hinge: false,
             n_thresholds,
             n_hinges,
+            java_scaling: false,
+            java_thresholds: false,
         };
         for t in feature_types {
             match t {
@@ -139,6 +147,19 @@ pub enum FeatureKind {
     Binary {
         /// Category code tested by this indicator.
         target: f64,
+    },
+    /// Java Maxent post-squaring normalized quadratic: `(x^2 - min_sq) / (max_sq - min_sq)`.
+    QuadraticJava {
+        raw_min: f64,
+        raw_max: f64,
+    },
+    /// Java Maxent post-product normalized interaction: `(x*y - min_xy) / (max_xy - min_xy)`.
+    ProductJava {
+        values2: Option<Arc<Vec<f64>>>,
+        raw_min1: f64,
+        raw_max1: f64,
+        raw_min2: f64,
+        raw_max2: f64,
     },
 }
 
@@ -613,6 +634,33 @@ impl Feature {
                 }
             }
             FeatureKind::Binary { target } => Ok(if x == *target { 1.0 } else { 0.0 }),
+            FeatureKind::QuadraticJava { .. } => {
+                if self.min_val == self.max_val {
+                    Ok(0.0)
+                } else {
+                    Ok((x * x - self.min_val) / (self.max_val - self.min_val))
+                }
+            }
+            FeatureKind::ProductJava { values2, .. } => {
+                let vals2 = values2.as_ref().ok_or_else(|| {
+                    format!(
+                        "feature_eval: ProductJavaFeature '{}' lacks second value vector",
+                        self.name
+                    )
+                })?;
+                if idx >= vals2.len() {
+                    return Err(format!(
+                        "feature_eval: index {} out of range [0, {})",
+                        idx,
+                        vals2.len()
+                    ));
+                }
+                if self.min_val == self.max_val {
+                    Ok(0.0)
+                } else {
+                    Ok((x * vals2[idx] - self.min_val) / (self.max_val - self.min_val))
+                }
+            }
         }
     }
 
@@ -721,6 +769,42 @@ impl Feature {
                     *d = if x == tgt { 1.0 } else { 0.0 };
                 }
             }
+            FeatureKind::QuadraticJava { .. } => {
+                if self.min_val == self.max_val {
+                    dst.fill(0.0);
+                } else {
+                    let min_sq = self.min_val;
+                    let inv = 1.0 / (self.max_val - min_sq);
+                    for (d, &x) in dst.iter_mut().zip(xs.iter()) {
+                        *d = (x * x - min_sq) * inv;
+                    }
+                }
+            }
+            FeatureKind::ProductJava { values2, .. } => {
+                let vals2 = values2.as_ref().ok_or_else(|| {
+                    format!(
+                        "feature_eval: ProductJavaFeature '{}' lacks second value vector",
+                        self.name
+                    )
+                })?;
+                if n > vals2.len() {
+                    return Err(format!(
+                        "feature_eval: index {} out of range [0, {})",
+                        vals2.len(),
+                        vals2.len()
+                    ));
+                }
+                if self.min_val == self.max_val {
+                    dst.fill(0.0);
+                } else {
+                    let ys = &vals2[..n];
+                    let min_xy = self.min_val;
+                    let inv = 1.0 / (self.max_val - min_xy);
+                    for ((d, &x), &y) in dst.iter_mut().zip(xs.iter()).zip(ys.iter()) {
+                        *d = (x * y - min_xy) * inv;
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -818,6 +902,39 @@ impl Feature {
                 }
             }
             FeatureKind::Binary { target } => Ok(if x == *target { 1.0 } else { 0.0 }),
+            FeatureKind::QuadraticJava { raw_min, raw_max } => {
+                if self.min_val == self.max_val {
+                    Ok(0.0)
+                } else {
+                    let xc = x.clamp(*raw_min, *raw_max);
+                    Ok(clamp_unit((xc * xc - self.min_val) / (self.max_val - self.min_val)))
+                }
+            }
+            FeatureKind::ProductJava {
+                raw_min1,
+                raw_max1,
+                raw_min2,
+                raw_max2,
+                ..
+            } => {
+                let vi2 = self.var_index2.ok_or_else(|| {
+                    "ProductFeature::eval_from_env: var_index2 not set".to_string()
+                })?;
+                if vi2 >= env_values.len() {
+                    return Err(format!(
+                        "ProductFeature::eval_from_env: var_index2 {} out of bounds for env_values of len {}",
+                        vi2,
+                        env_values.len()
+                    ));
+                }
+                if self.min_val == self.max_val {
+                    Ok(0.0)
+                } else {
+                    let xc = x.clamp(*raw_min1, *raw_max1);
+                    let yc = env_values[vi2].clamp(*raw_min2, *raw_max2);
+                    Ok(clamp_unit((xc * yc - self.min_val) / (self.max_val - self.min_val)))
+                }
+            }
         }
     }
 
@@ -828,8 +945,8 @@ impl Feature {
     pub fn type_name(&self) -> &'static str {
         match &self.kind {
             FeatureKind::Linear => "linear",
-            FeatureKind::Quadratic => "quadratic",
-            FeatureKind::Product { .. } => "product",
+            FeatureKind::Quadratic | FeatureKind::QuadraticJava { .. } => "quadratic",
+            FeatureKind::Product { .. } | FeatureKind::ProductJava { .. } => "product",
             FeatureKind::Threshold { .. } => "threshold",
             FeatureKind::Hinge { reverse, .. } => {
                 if *reverse {
@@ -840,6 +957,15 @@ impl Feature {
             }
             FeatureKind::Binary { .. } => "binary",
         }
+    }
+
+    /// Whether this feature is a pairwise product feature (`Product` or `ProductJava`).
+    #[inline]
+    pub fn is_product(&self) -> bool {
+        matches!(
+            self.kind,
+            FeatureKind::Product { .. } | FeatureKind::ProductJava { .. }
+        )
     }
 
     /// Alias for [`Feature::type_name`].
@@ -1059,11 +1185,11 @@ impl Feature {
                 let var = self.name.strip_suffix("_linear").unwrap_or(&self.name);
                 format!("feat:linear:{var}")
             }
-            FeatureKind::Quadratic => {
+            FeatureKind::Quadratic | FeatureKind::QuadraticJava { .. } => {
                 let var = self.name.strip_suffix("_quadratic").unwrap_or(&self.name);
                 format!("feat:quadratic:{var}")
             }
-            FeatureKind::Product { .. } => {
+            FeatureKind::Product { .. } | FeatureKind::ProductJava { .. } => {
                 if let Some((v1, v2)) = self.name.split_once("_x_") {
                     format!("feat:product:{v1}*{v2}")
                 } else {
@@ -1157,27 +1283,68 @@ impl FeatureGenerator {
             }
 
             if cfg.quadratic {
-                let mut f = Feature::new_quadratic(
-                    Arc::clone(sp),
-                    format!("{vname}_quadratic"),
-                    vmin,
-                    vmax,
-                );
+                let mut f = if cfg.java_scaling {
+                    let (min_sq, max_sq) = if vmin <= 0.0 && vmax >= 0.0 {
+                        (0.0, (vmin * vmin).max(vmax * vmax))
+                    } else {
+                        let a = vmin * vmin;
+                        let b = vmax * vmax;
+                        (a.min(b), a.max(b))
+                    };
+                    Feature {
+                        name: format!("{vname}_quadratic"),
+                        kind: FeatureKind::QuadraticJava {
+                            raw_min: vmin,
+                            raw_max: vmax,
+                        },
+                        lambda: 0.0,
+                        min_val: min_sq,
+                        max_val: max_sq,
+                        values: Some(Arc::clone(sp)),
+                        var_index: Some(i),
+                        var_index2: None,
+                        expectation: 0.0,
+                        sample_expectation: 0.0,
+                        sample_deviation: 0.0,
+                        contribution: 0.0,
+                    }
+                } else {
+                    Feature::new_quadratic(
+                        Arc::clone(sp),
+                        format!("{vname}_quadratic"),
+                        vmin,
+                        vmax,
+                    )
+                };
                 f.var_index = Some(i);
                 features.push(f);
             }
 
-            if cfg.threshold && cfg.n_thresholds > 0 && vmin < vmax {
-                let denom = (cfg.n_thresholds as f64) + 1.0;
-                for k in 1..=cfg.n_thresholds {
-                    let t = vmin + (vmax - vmin) * (k as f64) / denom;
-                    let mut f = Feature::new_threshold(
-                        Arc::clone(sp),
-                        format!("{vname}_threshold_{k}"),
-                        t,
-                    );
-                    f.var_index = Some(i);
-                    features.push(f);
+            if cfg.threshold && vmin < vmax {
+                if cfg.java_thresholds {
+                    let knots =
+                        crate::java_compat::unique_midpoint_thresholds(sp, cfg.n_thresholds);
+                    for (idx, t) in knots.into_iter().enumerate() {
+                        let mut f = Feature::new_threshold(
+                            Arc::clone(sp),
+                            format!("{vname}_threshold_{}", idx + 1),
+                            t,
+                        );
+                        f.var_index = Some(i);
+                        features.push(f);
+                    }
+                } else if cfg.n_thresholds > 0 {
+                    let denom = (cfg.n_thresholds as f64) + 1.0;
+                    for k in 1..=cfg.n_thresholds {
+                        let t = vmin + (vmax - vmin) * (k as f64) / denom;
+                        let mut f = Feature::new_threshold(
+                            Arc::clone(sp),
+                            format!("{vname}_threshold_{k}"),
+                            t,
+                        );
+                        f.var_index = Some(i);
+                        features.push(f);
+                    }
                 }
             }
 
@@ -1218,7 +1385,39 @@ impl FeatureGenerator {
                     let i = cont_indices[ci];
                     let j = cont_indices[cj];
                     let pname = format!("{}_x_{}", data[i].0, data[j].0);
-                    if let Ok(mut f) = Feature::new_product(
+                    if cfg.java_scaling {
+                        let x1 = &data[i].1;
+                        let x2 = &data[j].1;
+                        let mut mn = f64::INFINITY;
+                        let mut mx = f64::NEG_INFINITY;
+                        for (&a, &b) in x1.iter().zip(x2.iter()) {
+                            let p = a * b;
+                            if p < mn { mn = p; }
+                            if p > mx { mx = p; }
+                        }
+                        if mn.is_finite() && mx.is_finite() {
+                            features.push(Feature {
+                                name: pname,
+                                kind: FeatureKind::ProductJava {
+                                    values2: Some(Arc::clone(x2)),
+                                    raw_min1: mins[i],
+                                    raw_max1: maxs[i],
+                                    raw_min2: mins[j],
+                                    raw_max2: maxs[j],
+                                },
+                                lambda: 0.0,
+                                min_val: mn,
+                                max_val: mx,
+                                values: Some(Arc::clone(x1)),
+                                var_index: Some(i),
+                                var_index2: Some(j),
+                                expectation: 0.0,
+                                sample_expectation: 0.0,
+                                sample_deviation: 0.0,
+                                contribution: 0.0,
+                            });
+                        }
+                    } else if let Ok(mut f) = Feature::new_product(
                         Arc::clone(&data[i].1),
                         Arc::clone(&data[j].1),
                         pname,
@@ -1539,6 +1738,7 @@ mod tests {
             hinge: true,
             n_thresholds: 3,
             n_hinges: 2,
+            ..FeatureConfig::default()
         };
 
         let dense = FeatureGenerator::generate(&data, &cfg, &[1]);
@@ -1636,6 +1836,7 @@ mod tests {
             hinge: true,
             n_thresholds: 1,
             n_hinges: 1,
+            ..FeatureConfig::default()
         };
         let feats = FeatureGenerator::generate(&data, &cfg, &[2]);
         let ids: Vec<String> = feats.iter().map(Feature::canonical_id).collect();
@@ -1668,6 +1869,7 @@ mod tests {
             hinge: true,
             n_thresholds: 5,
             n_hinges: 6,
+            ..FeatureConfig::default()
         };
         let feats = FeatureGenerator::generate(&data, &cfg, &[2]);
         let mut buf = vec![0.0; n];

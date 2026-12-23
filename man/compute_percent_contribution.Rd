@@ -4,12 +4,19 @@
 \alias{compute_percent_contribution}
 \title{Compute Percent Contribution (Low-Level)}
 \usage{
-compute_percent_contribution(fs_ptr, feature_names)
+compute_percent_contribution(
+  fs_ptr,
+  feature_names,
+  method = getOption("maxentrust.contrib_method", "java")
+)
 }
 \arguments{
 \item{fs_ptr}{External pointer to a \code{MaxentFeaturedSpace} object.}
 
 \item{feature_names}{Character vector of base environmental variable names.}
+
+\item{method}{Character: \code{"java"} (default, accumulated training gain delta)
+or \code{"lambda"} (normalized absolute lambda magnitudes).}
 }
 \value{
 A \code{data.frame} with columns \code{name} and \code{contribution}.

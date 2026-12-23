@@ -38,6 +38,11 @@ NULL
 }
 
 #' @noRd
+`ffi_autofeature_types` <- function(`n_samples`, `include_threshold`) {
+  .Call(savvy_ffi_autofeature_types__impl, `n_samples`, `include_threshold`)
+}
+
+#' @noRd
 `ffi_clamp_grids` <- function(`grid_ptrs`, `var_mins`, `var_maxs`) {
   .Call(savvy_ffi_clamp_grids__impl, `grid_ptrs`, `var_mins`, `var_maxs`)
 }
@@ -53,8 +58,8 @@ NULL
 }
 
 #' @noRd
-`ffi_compute_percent_contribution` <- function(`fs_ptr`, `feature_names`) {
-  .Call(savvy_ffi_compute_percent_contribution__impl, `fs_ptr`, `feature_names`)
+`ffi_compute_percent_contribution` <- function(`fs_ptr`, `feature_names`, `use_java_contrib`) {
+  .Call(savvy_ffi_compute_percent_contribution__impl, `fs_ptr`, `feature_names`, `use_java_contrib`)
 }
 
 #' @noRd
@@ -238,8 +243,8 @@ NULL
 }
 
 #' @noRd
-`ffi_generate_features` <- function(`data_list`, `feature_types`, `n_thresholds`, `n_hinges`, `categorical_indices`) {
-  .Call(savvy_ffi_generate_features__impl, `data_list`, `feature_types`, `n_thresholds`, `n_hinges`, `categorical_indices`)
+`ffi_generate_features` <- function(`data_list`, `feature_types`, `n_thresholds`, `n_hinges`, `categorical_indices`, `java_scaling`, `java_thresholds`) {
+  .Call(savvy_ffi_generate_features__impl, `data_list`, `feature_types`, `n_thresholds`, `n_hinges`, `categorical_indices`, `java_scaling`, `java_thresholds`)
 }
 
 #' @noRd
@@ -355,8 +360,8 @@ NULL
 }
 
 #' @noRd
-`ffi_sequential_train` <- function(`fs_ptr`, `max_iter`, `convergence`, `beta_multiplier`, `min_deviation`, `parallel_update_frequency`, `disable_convergence_test`, `trajectory_iterations`) {
-  .Call(savvy_ffi_sequential_train__impl, `fs_ptr`, `max_iter`, `convergence`, `beta_multiplier`, `min_deviation`, `parallel_update_frequency`, `disable_convergence_test`, `trajectory_iterations`)
+`ffi_sequential_train` <- function(`fs_ptr`, `max_iter`, `convergence`, `beta_multiplier`, `min_deviation`, `parallel_update_frequency`, `disable_convergence_test`, `trajectory_iterations`, `java_schedule`) {
+  .Call(savvy_ffi_sequential_train__impl, `fs_ptr`, `max_iter`, `convergence`, `beta_multiplier`, `min_deviation`, `parallel_update_frequency`, `disable_convergence_test`, `trajectory_iterations`, `java_schedule`)
 }
 
 #' @noRd
@@ -375,8 +380,8 @@ NULL
 }
 
 #' @noRd
-`ffi_set_sample_expectations` <- function(`fs_ptr`, `beta_multiplier`, `min_deviation`) {
-  invisible(.Call(savvy_ffi_set_sample_expectations__impl, `fs_ptr`, `beta_multiplier`, `min_deviation`))
+`ffi_set_sample_expectations` <- function(`fs_ptr`, `beta_multiplier`, `min_deviation`, `java_schedule`) {
+  invisible(.Call(savvy_ffi_set_sample_expectations__impl, `fs_ptr`, `beta_multiplier`, `min_deviation`, `java_schedule`))
 }
 
 #' @noRd
@@ -400,8 +405,8 @@ NULL
 }
 
 #' @noRd
-`ffi_write_lambdas` <- function(`fs_ptr`, `filename`) {
-  invisible(.Call(savvy_ffi_write_lambdas__impl, `fs_ptr`, `filename`))
+`ffi_write_lambdas` <- function(`fs_ptr`, `filename`, `java_format`) {
+  invisible(.Call(savvy_ffi_write_lambdas__impl, `fs_ptr`, `filename`, `java_format`))
 }
 
 #' Internal FFI helper for `layer_name_from_path`.

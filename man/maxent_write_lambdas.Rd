@@ -4,12 +4,19 @@
 \alias{maxent_write_lambdas}
 \title{Write Feature Lambdas to a File}
 \usage{
-maxent_write_lambdas(fs_ptr, filename)
+maxent_write_lambdas(
+  fs_ptr,
+  filename,
+  format = getOption("maxentrust.lambdas_format", "maxentcpp")
+)
 }
 \arguments{
 \item{fs_ptr}{External pointer to a trained \code{MaxentFeaturedSpace} object.}
 
 \item{filename}{Character: path to the output file.}
+
+\item{format}{Character: \code{".lambdas"} output format, either \code{"maxentcpp"}
+(default) or \code{"java"} (Classic Java Maxent 3.4.4 syntax).}
 }
 \value{
 Invisibly returns \code{NULL}.

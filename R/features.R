@@ -150,6 +150,22 @@ feature_get_info <- function(feature_ptr) {
   ffi_feature_get_info(feature_ptr)
 }
 
+.resolve_feature_types <- function(feature_types, n_samples = NULL) {
+  if (length(feature_types) == 1L && identical(feature_types, "auto")) {
+    if (is.null(n_samples)) {
+      stop("n_samples must be provided when types = 'auto'", call. = FALSE)
+    }
+    return(ffi_autofeature_types(as.integer(n_samples)[1L], FALSE))
+  }
+  if (length(feature_types) == 1L && identical(feature_types, "auto_3.3")) {
+    if (is.null(n_samples)) {
+      stop("n_samples must be provided when types = 'auto_3.3'", call. = FALSE)
+    }
+    return(ffi_autofeature_types(as.integer(n_samples)[1L], TRUE))
+  }
+  as.character(feature_types)
+}
+
 #' Generate Features from a List of Environmental Variable Vectors
 #'
 #' Generates all configured feature types (`"linear"`, `"quadratic"`, `"product"`,
@@ -165,6 +181,11 @@ feature_get_info <- function(feature_ptr) {
 #' @param n_hinges Number of hinge knots per variable (default: `10L`).
 #' @param categorical_indices Integer vector of 0-based indices identifying
 #'   which variables in `data_list` are categorical (default: empty).
+#' @param n_samples Optional integer sample count used when `feature_types` is
+#'   `"auto"` or `"auto_3.3"`.
+#' @param java_compat Logical: if `TRUE`, use Classic Java Maxent 3.4.4 post-operation
+#'   quadratic/product scaling, unique midpoint thresholds (when `n_thresholds` is
+#'   omitted), and 49 hinge knots (when `n_hinges` is omitted).
 #' @return Named list of external pointers to `MaxentFeature` objects.
 #' @export
 generate_features <- function(
@@ -172,7 +193,9 @@ generate_features <- function(
     feature_types = c("linear", "quadratic", "product", "threshold", "hinge"),
     n_thresholds = 10L,
     n_hinges = 10L,
-    categorical_indices = integer(0)) {
+    categorical_indices = integer(0),
+    n_samples = NULL,
+    java_compat = getOption("maxentrust.java_compat", FALSE)) {
   if (!is.list(data_list)) {
     stop("data_list must be a list of numeric vectors", call. = FALSE)
   }
@@ -182,12 +205,17 @@ generate_features <- function(
   }
   vals_list <- lapply(data_list, as.double)
   names(vals_list) <- as.character(nms)
+  ftypes <- .resolve_feature_types(feature_types, n_samples = n_samples)
+  jc <- isTRUE(java_compat)
+  eff_hinges <- if (jc && missing(n_hinges)) 49L else as.integer(n_hinges)[1L]
   ffi_generate_features(
     vals_list,
-    as.character(feature_types),
+    ftypes,
     as.integer(n_thresholds)[1L],
-    as.integer(n_hinges)[1L],
-    as.integer(categorical_indices)
+    eff_hinges,
+    as.integer(categorical_indices),
+    jc,
+    jc && missing(n_thresholds)
   )
 }
 
@@ -396,6 +424,11 @@ maxent_feature_info <- function(feature) {
 #'   treated as categorical. These variables will produce binary indicator
 #'   features (one per distinct level) instead of continuous feature types.
 #'   Default is `NULL` (all variables are continuous).
+#' @param n_samples Optional integer sample count used when `types` is
+#'   `"auto"` or `"auto_3.3"`.
+#' @param java_compat Logical: if `TRUE`, use Classic Java Maxent 3.4.4 post-operation
+#'   quadratic/product scaling, unique midpoint thresholds (when `n_thresholds` is
+#'   omitted), and 49 hinge knots (when `n_hinges` is omitted).
 #' @return Named list of external pointers to `MaxentFeature` objects.
 #' @export
 #' @examples
@@ -415,7 +448,9 @@ maxent_generate_features <- function(
     types = c("linear", "quadratic", "product", "threshold", "hinge"),
     n_thresholds = 10L,
     n_hinges = 10L,
-    categorical = NULL) {
+    categorical = NULL,
+    n_samples = NULL,
+    java_compat = getOption("maxentrust.java_compat", FALSE)) {
   if (!is.list(data) || is.null(names(data))) {
     stop("data must be a named list of numeric vectors")
   }
@@ -433,12 +468,16 @@ maxent_generate_features <- function(
       )
     }
   }
+  jc <- isTRUE(java_compat)
+  eff_hinges <- if (jc && missing(n_hinges)) 49L else as.integer(n_hinges)
   generate_features(
     data,
     types,
     as.integer(n_thresholds),
-    as.integer(n_hinges),
-    as.integer(cat_idx)
+    eff_hinges,
+    as.integer(cat_idx),
+    n_samples = n_samples,
+    java_compat = jc
   )
 }
 

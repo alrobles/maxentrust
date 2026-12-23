@@ -11,8 +11,8 @@ Pure 'Rust' implementation of Maximum Entropy (Maxent) species distribution mode
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://github.com/alrobles/maxentrust}
-  \item Report bugs at \url{https://github.com/alrobles/maxentrust/issues}
+  \item \url{https://github.com/alrobles/maxentrust-devel}
+  \item Report bugs at \url{https://github.com/alrobles/maxentrust-devel/issues}
 }
 
 }

@@ -259,7 +259,7 @@ pub fn ffi_feature_get_info(feature_ptr: Sexp) -> savvy::Result<Sexp> {
         .read()
         .map_err(|_| savvy::Error::new("MaxentFeature lock poisoned"))?;
 
-    let mut out = OwnedListSexp::new(6, true)?;
+    let mut out = OwnedListSexp::new(7, true)?;
 
     let mut name = OwnedStringSexp::new(1)?;
     name.set_elt(0, guard.name())?;
@@ -285,17 +285,38 @@ pub fn ffi_feature_get_info(feature_ptr: Sexp) -> savvy::Result<Sexp> {
     size[0] = guard.size() as i32;
     out.set_name_and_value(5, "size", size)?;
 
+    let mut contrib = OwnedRealSexp::new(1)?;
+    contrib[0] = guard.contribution();
+    out.set_name_and_value(6, "contribution", contrib)?;
+
     Ok(out.into())
 }
 
 /// @noRd
 #[savvy]
+pub fn ffi_autofeature_types(n_samples: i32, include_threshold: bool) -> savvy::Result<Sexp> {
+    if n_samples < 1 {
+        return Err(savvy::Error::new("n_samples must be >= 1 for autofeature"));
+    }
+    let types = maxentrust::java_compat::autofeature_types(n_samples as usize, include_threshold);
+    let mut out = OwnedStringSexp::new(types.len())?;
+    for (i, t) in types.iter().enumerate() {
+        out.set_elt(i, t)?;
+    }
+    Ok(out.into())
+}
+
+/// @noRd
+#[savvy]
+#[allow(clippy::too_many_arguments)]
 pub fn ffi_generate_features(
     data_list: ListSexp,
     feature_types: StringSexp,
     n_thresholds: i32,
     n_hinges: i32,
     categorical_indices: IntegerSexp,
+    java_scaling: bool,
+    java_thresholds: bool,
 ) -> savvy::Result<Sexp> {
     let mut data: Vec<(String, Arc<Vec<f64>>)> = Vec::with_capacity(data_list.len());
     for (nm, val_sexp) in data_list.iter() {
@@ -305,7 +326,9 @@ pub fn ffi_generate_features(
 
     let n_thresh = n_thresholds.max(0) as usize;
     let n_hng = n_hinges.max(0) as usize;
-    let cfg = FeatureConfig::from_type_names(feature_types.iter(), n_thresh, n_hng);
+    let mut cfg = FeatureConfig::from_type_names(feature_types.iter(), n_thresh, n_hng);
+    cfg.java_scaling = java_scaling;
+    cfg.java_thresholds = java_thresholds;
 
     let cat_idx: Vec<usize> = categorical_indices
         .as_slice()
@@ -519,6 +542,7 @@ pub(crate) fn parse_feature_config_strict(
         hinge: false,
         n_thresholds: n_thresholds.max(0) as usize,
         n_hinges: n_hinges.max(0) as usize,
+        ..FeatureConfig::default()
     };
     for t in feature_types.iter() {
         match t {
@@ -664,12 +688,13 @@ pub fn ffi_set_sample_expectations(
     fs_ptr: Sexp,
     beta_multiplier: f64,
     min_deviation: f64,
+    java_schedule: bool,
 ) -> savvy::Result<()> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let mut fs = rc
         .try_borrow_mut()
         .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already borrowed"))?;
-    fs.set_sample_expectations(beta_multiplier, min_deviation)
+    fs.set_sample_expectations_schedule(beta_multiplier, min_deviation, java_schedule)
         .map_err(map_provider_err)
 }
 
@@ -697,7 +722,7 @@ pub fn ffi_train(
         .map_err(map_provider_err)?;
     attach_featured_space_raw_attr(Sexp(fs_raw), &fs)?;
 
-    let mut out = OwnedListSexp::new(5, true)?;
+    let mut out = OwnedListSexp::new(7, true)?;
 
     let mut loss = OwnedRealSexp::new(1)?;
     loss[0] = r.loss;
@@ -719,6 +744,14 @@ pub fn ffi_train(
     lams.as_mut_slice().copy_from_slice(&r.lambdas);
     out.set_name_and_value(4, "lambdas", lams)?;
 
+    let mut gain = OwnedRealSexp::new(1)?;
+    gain[0] = r.gain;
+    out.set_name_and_value(5, "gain", gain)?;
+
+    let mut u_gain = OwnedRealSexp::new(1)?;
+    u_gain[0] = r.unregularized_gain;
+    out.set_name_and_value(6, "unregularized_gain", u_gain)?;
+
     Ok(out.into())
 }
 
@@ -734,6 +767,7 @@ pub fn ffi_sequential_train(
     parallel_update_frequency: i32,
     disable_convergence_test: bool,
     trajectory_iterations: IntegerSexp,
+    java_schedule: bool,
 ) -> savvy::Result<Sexp> {
     let fs_raw = fs_ptr.0;
     let rc = extract_featured_space_rc(fs_ptr)?;
@@ -748,6 +782,7 @@ pub fn ffi_sequential_train(
         min_deviation,
         parallel_update_frequency: parallel_update_frequency.max(0) as usize,
         disable_convergence_test,
+        java_reg_schedule: java_schedule,
         ..SequentialParams::default()
     };
 
@@ -792,7 +827,7 @@ pub fn ffi_sequential_train(
 
     set_dataframe_attrs_owned(&mut traj, nrows)?;
 
-    let mut out = OwnedListSexp::new(6, true)?;
+    let mut out = OwnedListSexp::new(8, true)?;
 
     let mut loss = OwnedRealSexp::new(1)?;
     loss[0] = r.loss;
@@ -815,6 +850,14 @@ pub fn ffi_sequential_train(
     out.set_name_and_value(4, "lambdas", lams)?;
 
     out.set_name_and_value(5, "trajectory", traj)?;
+
+    let mut gain = OwnedRealSexp::new(1)?;
+    gain[0] = r.gain;
+    out.set_name_and_value(6, "gain", gain)?;
+
+    let mut u_gain = OwnedRealSexp::new(1)?;
+    u_gain[0] = r.unregularized_gain;
+    out.set_name_and_value(7, "unregularized_gain", u_gain)?;
 
     Ok(out.into())
 }
@@ -993,12 +1036,13 @@ pub fn ffi_get_loss(fs_ptr: Sexp) -> savvy::Result<Sexp> {
 
 /// @noRd
 #[savvy]
-pub fn ffi_write_lambdas(fs_ptr: Sexp, filename: &str) -> savvy::Result<()> {
+pub fn ffi_write_lambdas(fs_ptr: Sexp, filename: &str, java_format: bool) -> savvy::Result<()> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
         .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already mutably borrowed"))?;
-    fs.write_lambdas(filename).map_err(savvy::Error::new)
+    fs.write_lambdas_with_format(filename, java_format)
+        .map_err(savvy::Error::new)
 }
 
 /// @noRd
@@ -1607,13 +1651,20 @@ pub(crate) fn response_curve_to_dataframe(series: &ResponseCurveSeries) -> savvy
 pub fn ffi_compute_percent_contribution(
     fs_ptr: Sexp,
     feature_names: StringSexp,
+    use_java_contrib: bool,
 ) -> savvy::Result<Sexp> {
     let rc = extract_featured_space_rc(fs_ptr)?;
     let fs = rc
         .try_borrow()
         .map_err(|_| savvy::Error::new("MaxentFeaturedSpace already mutably borrowed"))?;
     let names: Vec<String> = feature_names.iter().map(|s| s.to_string()).collect();
-    let rows = importance::percent_contribution(&fs, &names).map_err(savvy::Error::new)?;
+    let method = if use_java_contrib {
+        importance::ContributionMethod::Java
+    } else {
+        importance::ContributionMethod::LambdaMagnitude
+    };
+    let rows =
+        importance::percent_contribution_with_method(&fs, &names, method).map_err(savvy::Error::new)?;
     importance_rows_to_dataframe(&rows, "contribution")
 }
 

@@ -7,7 +7,8 @@
 maxent_set_sample_expectations(
   fs_ptr,
   beta_multiplier = 1,
-  min_deviation = 0.001
+  min_deviation = 0.001,
+  reg_schedule = getOption("maxentrust.reg_schedule", "uniform")
 )
 }
 \arguments{
@@ -16,6 +17,9 @@ maxent_set_sample_expectations(
 \item{beta_multiplier}{Regularization multiplier (default \code{1.0}).}
 
 \item{min_deviation}{Minimum sample deviation floor (default \code{0.001}).}
+
+\item{reg_schedule}{Character: regularization schedule, \code{"uniform"} (default)
+or \code{"java"} (Phillips & Dudik 2008 Table I sample-size-dependent schedule).}
 }
 \value{
 Invisibly returns \code{NULL}.

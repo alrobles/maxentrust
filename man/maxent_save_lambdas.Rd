@@ -4,12 +4,19 @@
 \alias{maxent_save_lambdas}
 \title{Save Model Lambdas to File}
 \usage{
-maxent_save_lambdas(featured_space, file)
+maxent_save_lambdas(
+  featured_space,
+  file,
+  format = getOption("maxentrust.lambdas_format", "maxentcpp")
+)
 }
 \arguments{
 \item{featured_space}{External pointer to a trained \code{MaxentFeaturedSpace} object.}
 
 \item{file}{Character: path to the output \code{.lambdas} file.}
+
+\item{format}{Character: \code{".lambdas"} output format, either \code{"maxentcpp"}
+(default) or \code{"java"} (Classic Java Maxent 3.4.4 syntax).}
 }
 \value{
 Invisibly returns \code{file}.

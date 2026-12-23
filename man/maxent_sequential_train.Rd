@@ -12,7 +12,8 @@ maxent_sequential_train(
   min_deviation = 0.001,
   parallel_update_frequency = 10L,
   disable_convergence_test = FALSE,
-  trajectory_iterations = integer(0)
+  trajectory_iterations = integer(0),
+  reg_schedule = getOption("maxentrust.reg_schedule", "uniform")
 )
 }
 \arguments{
@@ -35,6 +36,9 @@ improvement (default \code{1e-5}).}
 
 \item{trajectory_iterations}{Integer vector of 1-based iteration indices at
 which to capture snapshots.}
+
+\item{reg_schedule}{Character: regularization schedule, \code{"uniform"} (default)
+or \code{"java"} (Phillips & Dudik 2008 Table I sample-size-dependent schedule).}
 }
 \value{
 Named list with \code{loss}, \code{entropy}, \code{iterations}, \code{converged},

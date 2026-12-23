@@ -12,6 +12,8 @@
 #'   `max_iter` iterations without early stopping.
 #' @param trajectory_iterations Integer vector of 1-based iteration indices at
 #'   which to capture snapshots.
+#' @param reg_schedule Character: regularization schedule, `"uniform"` (default)
+#'   or `"java"` (Phillips & Dudik 2008 Table I sample-size-dependent schedule).
 #' @return Named list with `loss`, `entropy`, `iterations`, `converged`,
 #'   `lambdas`, and `trajectory`.
 #' @keywords internal
@@ -23,7 +25,9 @@ maxent_sequential_train <- function(
     min_deviation = 0.001,
     parallel_update_frequency = 10L,
     disable_convergence_test = FALSE,
-    trajectory_iterations = integer(0)) {
+    trajectory_iterations = integer(0),
+    reg_schedule = getOption("maxentrust.reg_schedule", "uniform")) {
+  reg_schedule <- match.arg(reg_schedule, c("uniform", "java"))
   ffi_sequential_train(
     fs_ptr,
     as.integer(max_iter)[1L],
@@ -32,7 +36,8 @@ maxent_sequential_train <- function(
     as.double(min_deviation)[1L],
     as.integer(parallel_update_frequency)[1L],
     isTRUE(disable_convergence_test),
-    as.integer(trajectory_iterations)
+    as.integer(trajectory_iterations),
+    identical(reg_schedule, "java")
   )
 }
 
@@ -59,6 +64,8 @@ maxent_sequential_train <- function(
 #'   per-iteration trajectory comparisons against Java goldens). Default `FALSE`.
 #' @param trajectory_iterations Integer vector of 1-based iteration indices at
 #'   which to capture `(loss, entropy, lambdas)` snapshots. May be empty.
+#' @param reg_schedule Character: regularization schedule, `"uniform"` (default)
+#'   or `"java"` (Phillips & Dudik 2008 Table I sample-size-dependent schedule).
 #' @return Named list with `loss`, `entropy`, `iterations`, `converged`,
 #'   `lambdas`, and `trajectory` (a `data.frame` with columns
 #'   `iteration, loss, entropy, lambda_0, ..., lambda_{J-1}`).
@@ -72,7 +79,9 @@ maxent_sequential_fit <- function(
     min_deviation = 0.001,
     parallel_update_frequency = 10L,
     disable_convergence_test = FALSE,
-    trajectory_iterations = integer(0)) {
+    trajectory_iterations = integer(0),
+    reg_schedule = getOption("maxentrust.reg_schedule", "uniform")) {
+  reg_schedule <- match.arg(reg_schedule, c("uniform", "java"))
   maxent_sequential_train(
     featured_space,
     as.integer(max_iter),
@@ -81,6 +90,7 @@ maxent_sequential_fit <- function(
     as.double(min_deviation),
     as.integer(parallel_update_frequency),
     isTRUE(disable_convergence_test),
-    as.integer(trajectory_iterations)
+    as.integer(trajectory_iterations),
+    reg_schedule = reg_schedule
   )
 }

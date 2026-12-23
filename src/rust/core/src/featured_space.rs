@@ -98,6 +98,10 @@ pub struct TrainResult {
     pub converged: bool,
     /// Final `lambda` weights across all features.
     pub lambdas: Vec<f64>,
+    /// Classic Java Maxent regularized training gain (`null_loss - regularized_loss`, floored at `0.0`).
+    pub gain: f64,
+    /// Unregularized training gain (`null_loss - smooth_loss`).
+    pub unregularized_gain: f64,
 }
 
 #[inline]
@@ -131,7 +135,7 @@ pub struct SharedFeatureSpace {
     feature_templates: Vec<Feature>,
     feature_matrix: Arc<Vec<f64>>,
     col_supports: Arc<Vec<ColSupport>>,
-    bias_weights: Option<Arc<Vec<f64>>>,
+    pub(crate) bias_weights: Option<Arc<Vec<f64>>>,
     prior_log_offsets: Option<Arc<Vec<f64>>>,
 }
 
@@ -230,7 +234,7 @@ pub struct FeaturedSpace {
     dense_sums_buf: Vec<f64>,
     pub(crate) density: Vec<f64>,
     pub(crate) linear_predictor: Vec<f64>,
-    bias_weights: Option<Arc<Vec<f64>>>,
+    pub(crate) bias_weights: Option<Arc<Vec<f64>>>,
     prior_log_offsets: Option<Arc<Vec<f64>>>,
     mean_sample_offset: f64,
     pub(crate) linear_predictor_normalizer: f64,
@@ -1549,7 +1553,6 @@ impl FeaturedSpace {
         let mut vmin = f64::INFINITY;
         let mut vmax = f64::NEG_INFINITY;
         let mut avg = 0.0;
-        let mut sq_sum = 0.0;
 
         if !self.feature_matrix.is_empty() {
             let col = &self.feature_matrix[j * n..(j + 1) * n];
@@ -1620,9 +1623,7 @@ impl FeaturedSpace {
                 }
             }
             for &idx in &self.sample_indices {
-                let v = col[idx];
-                avg += v;
-                sq_sum += v * v;
+                avg += col[idx];
             }
         } else {
             let f = self.features[j]
@@ -1638,9 +1639,7 @@ impl FeaturedSpace {
                 }
             }
             for &idx in &self.sample_indices {
-                let v = f.try_eval(idx)?;
-                avg += v;
-                sq_sum += v * v;
+                avg += f.try_eval(idx)?;
             }
         }
 
@@ -1648,16 +1647,27 @@ impl FeaturedSpace {
             avg = (vmin + vmax) / 2.0;
             0.5 * (vmax - vmin)
         } else if cnt == 1 {
-            avg /= 1.0;
             0.5 * (vmax - vmin)
         } else {
             let cnt_f = cnt as f64;
             avg /= cnt_f;
-            let mut var = sq_sum / cnt_f - avg * avg;
-            if var < 0.0 {
-                var = 0.0;
+            let mut sq_diff = 0.0;
+            if !self.feature_matrix.is_empty() {
+                let col = &self.feature_matrix[j * n..(j + 1) * n];
+                for &idx in &self.sample_indices {
+                    let d = col[idx] - avg;
+                    sq_diff += d * d;
+                }
+            } else {
+                let f = self.features[j]
+                    .read()
+                    .map_err(|_| "MaxentFeature lock poisoned".to_string())?;
+                for &idx in &self.sample_indices {
+                    let d = f.try_eval(idx)? - avg;
+                    sq_diff += d * d;
+                }
             }
-            let mut s = (var * cnt_f / (cnt_f - 1.0)).sqrt();
+            let mut s = (sq_diff / (cnt_f - 1.0)).sqrt();
             let half_range = 0.5 * (vmax - vmin);
             if s > half_range {
                 s = half_range;
@@ -1685,18 +1695,57 @@ impl FeaturedSpace {
         beta_multiplier: f64,
         min_deviation: f64,
     ) -> Result<(), String> {
+        self.set_sample_expectations_schedule(beta_multiplier, min_deviation, false)
+    }
+
+    /// Compute empirical `sample_expectation` and regularization `sample_deviation` for all features,
+    /// using either uniform `beta_multiplier` (`java_schedule = false`) or the Phillips & Dudik (2008)
+    /// per-feature-class schedule (`java_schedule = true`).
+    pub fn set_sample_expectations_schedule(
+        &mut self,
+        beta_multiplier: f64,
+        min_deviation: f64,
+        java_schedule: bool,
+    ) -> Result<(), String> {
         self.ensure_has_background_arrays("set_sample_expectations")?;
-        let effective_min_deviation = min_deviation * beta_multiplier;
         let nf = self.features.len();
+        let mut has_quad = false;
+        let mut has_prod = false;
+        if java_schedule {
+            for arc in &self.features {
+                let g = arc
+                    .read()
+                    .map_err(|_| "MaxentFeature lock poisoned".to_string())?;
+                match g.kind {
+                    FeatureKind::Quadratic | FeatureKind::QuadraticJava { .. } => has_quad = true,
+                    FeatureKind::Product { .. } | FeatureKind::ProductJava { .. } => {
+                        has_prod = true
+                    }
+                    _ => {}
+                }
+            }
+        }
         for j in 0..nf {
             let fi = self.compute_sample_info(j)?;
-            let interval = Interval::from_sample_info(&fi, beta_multiplier);
-            let mid = interval.mid();
-            let mut dev = interval.dev();
-
             let mut guard = self.features[j]
                 .write()
                 .map_err(|_| "MaxentFeature lock poisoned".to_string())?;
+            let eff_beta = if java_schedule {
+                beta_multiplier
+                    * crate::java_compat::java_base_beta(
+                        &guard.kind,
+                        fi.sample_cnt,
+                        has_quad,
+                        has_prod,
+                    )
+            } else {
+                beta_multiplier
+            };
+            let effective_min_deviation = min_deviation * eff_beta;
+            let interval = Interval::from_sample_info(&fi, eff_beta);
+            let mid = interval.mid();
+            let mut dev = interval.dev();
+
             if dev < effective_min_deviation {
                 let m = fi.sample_cnt;
                 if guard.is_binary() && mid == 1.0 && m > 0 {
@@ -1711,6 +1760,32 @@ impl FeaturedSpace {
             self.sample_deviations[j] = dev;
         }
         Ok(())
+    }
+
+    /// Exact null-model NLL loss at `lambda = 0` (incorporating `bias_weights` and `prior_offsets` when set).
+    pub fn null_loss(&self) -> f64 {
+        if self.num_points == 0 {
+            return 0.0;
+        }
+        if self.bias_weights.is_none() && self.prior_log_offsets.is_none() {
+            return (self.num_points as f64).ln();
+        }
+        let n = self.num_points;
+        let max_off = self
+            .prior_log_offsets
+            .as_ref()
+            .map_or(0.0, |po| po.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+        let mut z = 0.0;
+        for i in 0..n {
+            let off = self.prior_log_offsets.as_ref().map_or(0.0, |po| po[i]);
+            let bw = self.bias_weights.as_ref().map_or(1.0, |b| b[i]);
+            z += bw * crate::math::fast_exp(off - max_off);
+        }
+        if z > 0.0 {
+            max_off + z.ln() - self.mean_sample_offset
+        } else {
+            (n as f64).ln()
+        }
     }
 
     /// Legacy `good_alpha`-only coordinate-ascent sweep over all features (`maxent_train` parity).
@@ -1761,6 +1836,8 @@ impl FeaturedSpace {
 
         self.sync_features_from_soa()?;
         let loss = self.get_loss_fast();
+        let reg = self.get_l1_reg_fast();
+        let null_l = self.null_loss();
         let entropy = self.get_entropy();
         let lambdas = self.lambdas.clone();
 
@@ -1770,6 +1847,8 @@ impl FeaturedSpace {
             iterations: iter,
             converged,
             lambdas,
+            gain: (null_l - (loss + reg)).max(0.0),
+            unregularized_gain: null_l - loss,
         })
     }
 
@@ -2045,8 +2124,17 @@ impl FeaturedSpace {
     // Java Maxent .lambdas 17-digit CSV I/O
     // =========================================================================
 
-    /// Write trained feature `lambdas` and normalizer metadata in Java Maxent `.lambdas` format.
+    /// Write trained feature `lambdas` and normalizer metadata in `.lambdas` format.
     pub fn write_lambdas(&self, filename: &str) -> Result<(), String> {
+        self.write_lambdas_with_format(filename, false)
+    }
+
+    /// Write trained feature `lambdas` in either `maxentcpp` (`java_format = false`)
+    /// or Classic Java Maxent 3.4.4 (`java_format = true`) `.lambdas` format.
+    pub fn write_lambdas_with_format(&self, filename: &str, java_format: bool) -> Result<(), String> {
+        if java_format {
+            return crate::java_compat::write_lambdas_java(self, filename);
+        }
         let file = File::create(filename)
             .map_err(|e| format!("write_lambdas: cannot open '{filename}': {e}"))?;
         let mut out = BufWriter::new(file);
@@ -2095,6 +2183,14 @@ impl FeaturedSpace {
         let reader = BufReader::new(file);
 
         let mut loaded_entropy: Option<f64> = None;
+        let mut snapshots = Vec::with_capacity(self.features.len());
+        for arc in &self.features {
+            snapshots.push(
+                arc.read()
+                    .map_err(|_| "MaxentFeature lock poisoned".to_string())?
+                    .clone(),
+            );
+        }
 
         for line_res in reader.lines() {
             let line = line_res.map_err(|e| format!("read_lambdas: read error: {e}"))?;
@@ -2114,6 +2210,8 @@ impl FeaturedSpace {
             let val: f64 = val_str.parse().map_err(|e| {
                 format!("read_lambdas: invalid float '{val_str}' in line '{trimmed}': {e}")
             })?;
+            let col3 = parts.next().and_then(|s| s.trim().parse::<f64>().ok());
+            let col4 = parts.next().and_then(|s| s.trim().parse::<f64>().ok());
 
             match name {
                 "linearPredictorNormalizer" => self.linear_predictor_normalizer = val,
@@ -2121,14 +2219,20 @@ impl FeaturedSpace {
                 "numBackgroundPoints" => {}
                 "entropy" => loaded_entropy = Some(val),
                 _ => {
-                    for arc in &self.features {
-                        let mut f = arc
+                    let matched = snapshots
+                        .iter()
+                        .position(|f| f.name() == name)
+                        .or_else(|| {
+                            crate::java_compat::match_java_lambda_row(
+                                &snapshots, name, col3, col4,
+                            )
+                        });
+                    if let Some(idx) = matched {
+                        snapshots[idx].set_lambda(val);
+                        let mut f = self.features[idx]
                             .write()
                             .map_err(|_| "MaxentFeature lock poisoned".to_string())?;
-                        if f.name() == name {
-                            f.set_lambda(val);
-                            break;
-                        }
+                        f.set_lambda(val);
                     }
                 }
             }
@@ -2435,6 +2539,24 @@ impl FeaturedSpace {
                     buf.push(5u8);
                     buf.extend_from_slice(&target.to_le_bytes());
                 }
+                FeatureKind::QuadraticJava { raw_min, raw_max } => {
+                    buf.push(6u8);
+                    buf.extend_from_slice(&raw_min.to_le_bytes());
+                    buf.extend_from_slice(&raw_max.to_le_bytes());
+                }
+                FeatureKind::ProductJava {
+                    raw_min1,
+                    raw_max1,
+                    raw_min2,
+                    raw_max2,
+                    ..
+                } => {
+                    buf.push(7u8);
+                    buf.extend_from_slice(&raw_min1.to_le_bytes());
+                    buf.extend_from_slice(&raw_max1.to_le_bytes());
+                    buf.extend_from_slice(&raw_min2.to_le_bytes());
+                    buf.extend_from_slice(&raw_max2.to_le_bytes());
+                }
             }
 
             match f.var_index() {
@@ -2586,6 +2708,24 @@ impl FeaturedSpace {
                 5 => {
                     let target = read_f64(bytes, &mut cur)?;
                     FeatureKind::Binary { target }
+                }
+                6 => {
+                    let raw_min = read_f64(bytes, &mut cur)?;
+                    let raw_max = read_f64(bytes, &mut cur)?;
+                    FeatureKind::QuadraticJava { raw_min, raw_max }
+                }
+                7 => {
+                    let raw_min1 = read_f64(bytes, &mut cur)?;
+                    let raw_max1 = read_f64(bytes, &mut cur)?;
+                    let raw_min2 = read_f64(bytes, &mut cur)?;
+                    let raw_max2 = read_f64(bytes, &mut cur)?;
+                    FeatureKind::ProductJava {
+                        values2: None,
+                        raw_min1,
+                        raw_max1,
+                        raw_min2,
+                        raw_max2,
+                    }
                 }
                 other => {
                     return Err(format!(
@@ -2839,6 +2979,7 @@ mod tests {
             hinge: true,
             n_thresholds: 5,
             n_hinges: 5,
+            ..FeatureConfig::default()
         };
         let raw_feats = FeatureGenerator::generate_shared(&cols, &cfg, &[2]);
         let feats: Vec<Arc<RwLock<Feature>>> =

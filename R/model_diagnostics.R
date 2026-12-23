@@ -83,10 +83,20 @@ compute_permutation_importance <- function(
 #'
 #' @param fs_ptr External pointer to a `MaxentFeaturedSpace` object.
 #' @param feature_names Character vector of base environmental variable names.
+#' @param method Character: `"java"` (default, accumulated training gain delta)
+#'   or `"lambda"` (normalized absolute lambda magnitudes).
 #' @return A `data.frame` with columns `name` and `contribution`.
 #' @export
-compute_percent_contribution <- function(fs_ptr, feature_names) {
-  ffi_compute_percent_contribution(fs_ptr, as.character(feature_names))
+compute_percent_contribution <- function(
+    fs_ptr,
+    feature_names,
+    method = getOption("maxentrust.contrib_method", "java")) {
+  method <- match.arg(method, c("java", "lambda"))
+  ffi_compute_percent_contribution(
+    fs_ptr,
+    as.character(feature_names),
+    identical(method, "java")
+  )
 }
 
 #' Compute Java-Compatible Marginal Response Curve (Low-Level)
@@ -302,6 +312,8 @@ maxent_permutation_importance <- function(
 #'
 #' @param model External pointer to a `MaxentFeaturedSpace` object.
 #' @param feature_names Character vector of base variable names.
+#' @param method Character: `"java"` (default, accumulated training gain delta)
+#'   or `"lambda"` (normalized absolute lambda magnitudes).
 #' @return A `data.frame` with columns:
 #'   \describe{
 #'     \item{name}{Variable name}
@@ -313,8 +325,11 @@ maxent_permutation_importance <- function(
 #' fs <- maxent_featured_space(9L, c(6L, 7L, 8L), feats)
 #' maxent_fit(fs, max_iter = 20L)
 #' maxent_percent_contribution(fs, c("temp", "precip"))
-maxent_percent_contribution <- function(model, feature_names) {
-  compute_percent_contribution(model, as.character(feature_names))
+maxent_percent_contribution <- function(
+    model,
+    feature_names,
+    method = getOption("maxentrust.contrib_method", "java")) {
+  compute_percent_contribution(model, as.character(feature_names), method = method)
 }
 
 #' Compute Marginal Response Curve

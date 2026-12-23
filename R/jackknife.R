@@ -67,7 +67,8 @@ maxent_jackknife <- function(env_vals,
     env_vals,
     types = types,
     n_hinges = n_hinges,
-    categorical = categorical
+    categorical = categorical,
+    n_samples = length(sample_indices)
   )
   full_fs <- maxent_featured_space(
     as.integer(num_points),
@@ -76,7 +77,7 @@ maxent_jackknife <- function(env_vals,
     bias_weights = if (length(bw) > 0) bw else NULL
   )
   full_fit <- maxent_fit(full_fs, max_iter = as.integer(max_iter))
-  full_gain <- full_fit$loss
+  full_gain <- full_fit$gain
 
   # --- Leave-one-out runs ----------------------------------------------------
   gain_without <- numeric(n_vars)
@@ -91,7 +92,8 @@ maxent_jackknife <- function(env_vals,
       reduced_env,
       types = types,
       n_hinges = n_hinges,
-      categorical = reduced_cat
+      categorical = reduced_cat,
+      n_samples = length(sample_indices)
     )
     fs <- maxent_featured_space(
       as.integer(num_points),
@@ -100,7 +102,7 @@ maxent_jackknife <- function(env_vals,
       bias_weights = if (length(bw) > 0) bw else NULL
     )
     fit <- maxent_fit(fs, max_iter = as.integer(max_iter))
-    gain_without[i] <- fit$loss
+    gain_without[i] <- fit$gain
   }
 
   # --- Only-one runs ---------------------------------------------------------
@@ -115,7 +117,8 @@ maxent_jackknife <- function(env_vals,
       single_env,
       types = types,
       n_hinges = n_hinges,
-      categorical = single_cat
+      categorical = single_cat,
+      n_samples = length(sample_indices)
     )
     fs <- maxent_featured_space(
       as.integer(num_points),
@@ -124,7 +127,7 @@ maxent_jackknife <- function(env_vals,
       bias_weights = if (length(bw) > 0) bw else NULL
     )
     fit <- maxent_fit(fs, max_iter = as.integer(max_iter))
-    gain_only[i] <- fit$loss
+    gain_only[i] <- fit$gain
   }
 
   data.frame(

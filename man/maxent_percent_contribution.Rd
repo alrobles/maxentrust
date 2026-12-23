@@ -4,12 +4,19 @@
 \alias{maxent_percent_contribution}
 \title{Compute Percent Contribution}
 \usage{
-maxent_percent_contribution(model, feature_names)
+maxent_percent_contribution(
+  model,
+  feature_names,
+  method = getOption("maxentrust.contrib_method", "java")
+)
 }
 \arguments{
 \item{model}{External pointer to a \code{MaxentFeaturedSpace} object.}
 
 \item{feature_names}{Character vector of base variable names.}
+
+\item{method}{Character: \code{"java"} (default, accumulated training gain delta)
+or \code{"lambda"} (normalized absolute lambda magnitudes).}
 }
 \value{
 A \code{data.frame} with columns:

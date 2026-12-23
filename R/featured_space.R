@@ -111,10 +111,20 @@ maxent_get_loss <- function(fs_ptr) {
 #'
 #' @param fs_ptr External pointer to a trained `MaxentFeaturedSpace` object.
 #' @param filename Character: path to the output file.
+#' @param format Character: `".lambdas"` output format, either `"maxentcpp"`
+#'   (default) or `"java"` (Classic Java Maxent 3.4.4 syntax).
 #' @return Invisibly returns `NULL`.
 #' @export
-maxent_write_lambdas <- function(fs_ptr, filename) {
-  invisible(ffi_write_lambdas(fs_ptr, path.expand(as.character(filename)[1L])))
+maxent_write_lambdas <- function(
+    fs_ptr,
+    filename,
+    format = getOption("maxentrust.lambdas_format", "maxentcpp")) {
+  format <- match.arg(format, c("maxentcpp", "java"))
+  invisible(ffi_write_lambdas(
+    fs_ptr,
+    path.expand(as.character(filename)[1L]),
+    identical(format, "java")
+  ))
 }
 
 #' Read Feature Lambdas from a File
@@ -137,16 +147,21 @@ maxent_read_lambdas <- function(fs_ptr, filename) {
 #' @param fs_ptr External pointer to a `MaxentFeaturedSpace` object.
 #' @param beta_multiplier Regularization multiplier (default `1.0`).
 #' @param min_deviation Minimum sample deviation floor (default `0.001`).
+#' @param reg_schedule Character: regularization schedule, `"uniform"` (default)
+#'   or `"java"` (Phillips & Dudik 2008 Table I sample-size-dependent schedule).
 #' @return Invisibly returns `NULL`.
 #' @export
 maxent_set_sample_expectations <- function(
     fs_ptr,
     beta_multiplier = 1.0,
-    min_deviation = 0.001) {
+    min_deviation = 0.001,
+    reg_schedule = getOption("maxentrust.reg_schedule", "uniform")) {
+  reg_schedule <- match.arg(reg_schedule, c("uniform", "java"))
   invisible(ffi_set_sample_expectations(
     fs_ptr,
     as.double(beta_multiplier)[1L],
-    as.double(min_deviation)[1L]
+    as.double(min_deviation)[1L],
+    identical(reg_schedule, "java")
   ))
 }
 
@@ -287,6 +302,8 @@ maxent_unserialize_model <- function(raw_bytes) {
 #' @param beta_multiplier Regularization multiplier (default `1.0`).
 #' @param min_deviation Minimum sample deviation floor used in regularization
 #'   (default `0.001`).
+#' @param reg_schedule Character: regularization schedule, `"uniform"` (default)
+#'   or `"java"` (Phillips & Dudik 2008 Table I sample-size-dependent schedule).
 #' @return Named list with `loss`, `entropy`, `iterations`, `converged`,
 #'   `lambdas`, and `trajectory`.
 #' @export
@@ -295,13 +312,16 @@ maxent_fit <- function(
     max_iter = 500L,
     convergence = 1e-5,
     beta_multiplier = 1.0,
-    min_deviation = 0.001) {
+    min_deviation = 0.001,
+    reg_schedule = getOption("maxentrust.reg_schedule", "uniform")) {
+  reg_schedule <- match.arg(reg_schedule, c("uniform", "java"))
   maxent_sequential_fit(
     featured_space,
     max_iter = as.integer(max_iter),
     convergence = as.double(convergence),
     beta_multiplier = as.double(beta_multiplier),
-    min_deviation = as.double(min_deviation)
+    min_deviation = as.double(min_deviation),
+    reg_schedule = reg_schedule
   )
 }
 
@@ -351,10 +371,15 @@ maxent_model_loss <- function(featured_space) {
 #'
 #' @param featured_space External pointer to a trained `MaxentFeaturedSpace` object.
 #' @param file Character: path to the output `.lambdas` file.
+#' @param format Character: `".lambdas"` output format, either `"maxentcpp"`
+#'   (default) or `"java"` (Classic Java Maxent 3.4.4 syntax).
 #' @return Invisibly returns `file`.
 #' @export
-maxent_save_lambdas <- function(featured_space, file) {
-  maxent_write_lambdas(featured_space, as.character(file))
+maxent_save_lambdas <- function(
+    featured_space,
+    file,
+    format = getOption("maxentrust.lambdas_format", "maxentcpp")) {
+  maxent_write_lambdas(featured_space, as.character(file), format = format)
   invisible(file)
 }
 

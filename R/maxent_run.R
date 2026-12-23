@@ -261,7 +261,8 @@ maxent_run <- function(species,
     env_vals,
     types = as.character(types),
     n_hinges = as.integer(n_hinges),
-    categorical = categorical
+    categorical = categorical,
+    n_samples = length(sample_indices)
   )
 
   # --- 4. Train --------------------------------------------------------------
@@ -419,7 +420,7 @@ maxent_run <- function(species,
     results_file = results_csv,
     species = species,
     n_training = length(occ$rows),
-    training_gain = fit_result$loss,
+    training_gain = fit_result$gain,
     training_auc = eval_result$auc,
     entropy = fit_result$entropy,
     contributions_df = contrib,

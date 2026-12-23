@@ -9,7 +9,8 @@ maxent_fit(
   max_iter = 500L,
   convergence = 1e-05,
   beta_multiplier = 1,
-  min_deviation = 0.001
+  min_deviation = 0.001,
+  reg_schedule = getOption("maxentrust.reg_schedule", "uniform")
 )
 }
 \arguments{
@@ -24,6 +25,9 @@ loss improvement is below this value (default \code{1e-5}).}
 
 \item{min_deviation}{Minimum sample deviation floor used in regularization
 (default \code{0.001}).}
+
+\item{reg_schedule}{Character: regularization schedule, \code{"uniform"} (default)
+or \code{"java"} (Phillips & Dudik 2008 Table I sample-size-dependent schedule).}
 }
 \value{
 Named list with \code{loss}, \code{entropy}, \code{iterations}, \code{converged},
