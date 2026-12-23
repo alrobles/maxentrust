@@ -84,11 +84,17 @@ maxent_fit(fs, max_iter = 20L)
 #> [1] FALSE
 #> 
 #> $lambdas
-#> [1]  2.7567080 -0.7311878
+#> [1]  1.654495 -1.833400
 #> 
 #> $trajectory
 #> [1] iteration loss      entropy   lambda_0  lambda_1 
 #> <0 rows> (or 0-length row.names)
+#> 
+#> $gain
+#> [1] 0.4892538
+#> 
+#> $unregularized_gain
+#> [1] 0.740971
 #> 
 out_dir <- tempfile("mx_om_")
 p <- maxent_write_omission_csv(

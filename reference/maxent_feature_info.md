@@ -43,4 +43,7 @@ maxent_feature_info(f)
 #> $size
 #> [1] 3
 #> 
+#> $contribution
+#> [1] 0
+#> 
 ```

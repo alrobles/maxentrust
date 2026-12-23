@@ -23,14 +23,14 @@ Source:
 [`inst/CITATION`](https://github.com/alrobles/maxentrust/blob/main/inst/CITATION)
 
 Robles Fernandez A (2026). *maxentrust: Maximum Entropy Species
-Distribution Modeling ('Rust' Implementation)*. R package version 0.4.0,
+Distribution Modeling ('Rust' Implementation)*. R package version 0.5.0,
 <https://github.com/alrobles/maxentrust>.
 
     @Manual{,
       title = {maxentrust: Maximum Entropy Species Distribution Modeling ('Rust' Implementation)},
       author = {Angel Luis {Robles Fernandez}},
       year = {2026},
-      note = {R package version 0.4.0},
+      note = {R package version 0.5.0},
       url = {https://github.com/alrobles/maxentrust},
     }
 

@@ -95,9 +95,9 @@ cv <- maxent_cross_validate(
   num_points = 30L, k = 3L, types = "linear", max_iter = 20L
 )
 cv$summary
-#>   fold train_gain statistic
-#> 1    1   2.932564      fold
-#> 2    2   2.741130      fold
-#> 3    3   2.772906      fold
-#> 4   NA   2.815533      mean
+#>   fold train_gain test_gain test_auc statistic
+#> 1    1  0.4686330 0.8433842        1      fold
+#> 2    2  0.6580757 0.5916076        1      fold
+#> 3    3  0.6269750 0.7399876        1      fold
+#> 4   NA  0.5845612 0.7249931        1      mean
 ```

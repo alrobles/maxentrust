@@ -15,7 +15,7 @@ optional per-iteration trajectory checkpoint capture."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">maxentrust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -63,7 +63,8 @@ optional per-iteration trajectory checkpoint capture.</p>
 <span>  min_deviation <span class="op">=</span> <span class="fl">0.001</span>,</span>
 <span>  parallel_update_frequency <span class="op">=</span> <span class="fl">10L</span>,</span>
 <span>  disable_convergence_test <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  trajectory_iterations <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
+<span>  trajectory_iterations <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
+<span>  reg_schedule <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"maxentrust.reg_schedule"</span>, <span class="st">"uniform"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -108,6 +109,11 @@ per-iteration trajectory comparisons against Java goldens). Default <code>FALSE<
 <dt id="arg-trajectory-iterations">trajectory_iterations<a class="anchor" aria-label="anchor" href="#arg-trajectory-iterations"></a></dt>
 <dd><p>Integer vector of 1-based iteration indices at
 which to capture <code>(loss, entropy, lambdas)</code> snapshots. May be empty.</p></dd>
+
+
+<dt id="arg-reg-schedule">reg_schedule<a class="anchor" aria-label="anchor" href="#arg-reg-schedule"></a></dt>
+<dd><p>Character: regularization schedule, <code>"uniform"</code> (default)
+or <code>"java"</code> (Phillips &amp; Dudik 2008 Table I sample-size-dependent schedule).</p></dd>
 
 </dl></div>
     <div class="section level2">

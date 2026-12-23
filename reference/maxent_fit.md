@@ -11,7 +11,8 @@ maxent_fit(
   max_iter = 500L,
   convergence = 1e-05,
   beta_multiplier = 1,
-  min_deviation = 0.001
+  min_deviation = 0.001,
+  reg_schedule = getOption("maxentrust.reg_schedule", "uniform")
 )
 ```
 
@@ -38,6 +39,11 @@ maxent_fit(
 
   Minimum sample deviation floor used in regularization (default
   `0.001`).
+
+- reg_schedule:
+
+  Character: regularization schedule, `"uniform"` (default) or `"java"`
+  (Phillips & Dudik 2008 Table I sample-size-dependent schedule).
 
 ## Value
 

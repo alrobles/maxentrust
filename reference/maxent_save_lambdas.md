@@ -5,7 +5,11 @@ Save Model Lambdas to File
 ## Usage
 
 ``` r
-maxent_save_lambdas(featured_space, file)
+maxent_save_lambdas(
+  featured_space,
+  file,
+  format = getOption("maxentrust.lambdas_format", "maxentcpp")
+)
 ```
 
 ## Arguments
@@ -17,6 +21,11 @@ maxent_save_lambdas(featured_space, file)
 - file:
 
   Character: path to the output `.lambdas` file.
+
+- format:
+
+  Character: `".lambdas"` output format, either `"maxentcpp"` (default)
+  or `"java"` (Classic Java Maxent 3.4.4 syntax).
 
 ## Value
 

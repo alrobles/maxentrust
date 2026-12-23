@@ -1,5 +1,28 @@
 # Changelog
 
+## maxentrust 0.5.0
+
+- **Classic Java MaxEnt 3.4.4 Parity (`java_compat.rs`)**:
+  - Added `reg_schedule = c("uniform", "java")` to
+    [`maxent_sequential_fit()`](https://alrobles.github.io/maxentrust/reference/maxent_sequential_fit.md)
+    matching Phillips & Dudik (2008) per-class regularization
+    multipliers.
+  - Added `types = "auto"` (Java 3.4+ sample-size thresholds) and
+    `types = "auto_3.3"` feature-class selection in
+    [`maxent_generate_features()`](https://alrobles.github.io/maxentrust/reference/maxent_generate_features.md).
+  - Added post-op `QuadraticJava` / `ProductJava` evaluation
+    (`java_compat.rs`), Java `.lambdas` format I/O
+    ([`maxent_write_lambdas()`](https://alrobles.github.io/maxentrust/reference/maxent_write_lambdas.md)
+    /
+    [`maxent_read_lambdas()`](https://alrobles.github.io/maxentrust/reference/maxent_read_lambdas.md)),
+    and golden Java 3.4.4 trajectory parity tests
+    (`test-java-classic-parity.R`).
+- **Core Kernels for Downstream `xmaxentrust`**:
+  - Added warm-start support (`Sequential::set_warm_start(true)`),
+    selective active-column `eval_loss_and_grad`, single-column
+    `centered_cov_column` ($`O(N)`$ per pivot), and
+    `centered_variance_diag`.
+
 ## maxentrust 0.4.0
 
 - **Lightweight CRAN-Ready Architecture & `Package: terrio`

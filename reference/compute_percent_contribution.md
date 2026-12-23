@@ -7,7 +7,11 @@ values for features derived from each environmental variable (splitting
 ## Usage
 
 ``` r
-compute_percent_contribution(fs_ptr, feature_names)
+compute_percent_contribution(
+  fs_ptr,
+  feature_names,
+  method = getOption("maxentrust.contrib_method", "java")
+)
 ```
 
 ## Arguments
@@ -19,6 +23,11 @@ compute_percent_contribution(fs_ptr, feature_names)
 - feature_names:
 
   Character vector of base environmental variable names.
+
+- method:
+
+  Character: `"java"` (default, accumulated training gain delta) or
+  `"lambda"` (normalized absolute lambda magnitudes).
 
 ## Value
 

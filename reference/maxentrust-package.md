@@ -22,9 +22,9 @@ cross-validation.
 
 Useful links:
 
-- <https://github.com/alrobles/maxentrust>
+- <https://github.com/alrobles/maxentrust-devel>
 
-- Report bugs at <https://github.com/alrobles/maxentrust/issues>
+- Report bugs at <https://github.com/alrobles/maxentrust-devel/issues>
 
 ## Author
 

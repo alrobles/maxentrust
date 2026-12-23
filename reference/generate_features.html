@@ -13,7 +13,7 @@ continuous feature types."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">maxentrust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,7 +57,9 @@ continuous feature types.</p>
 <span>  feature_types <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"linear"</span>, <span class="st">"quadratic"</span>, <span class="st">"product"</span>, <span class="st">"threshold"</span>, <span class="st">"hinge"</span><span class="op">)</span>,</span>
 <span>  n_thresholds <span class="op">=</span> <span class="fl">10L</span>,</span>
 <span>  n_hinges <span class="op">=</span> <span class="fl">10L</span>,</span>
-<span>  categorical_indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
+<span>  categorical_indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
+<span>  n_samples <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  java_compat <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"maxentrust.java_compat"</span>, <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -86,6 +88,17 @@ Defaults to all types.</p></dd>
 <dt id="arg-categorical-indices">categorical_indices<a class="anchor" aria-label="anchor" href="#arg-categorical-indices"></a></dt>
 <dd><p>Integer vector of 0-based indices identifying
 which variables in <code>data_list</code> are categorical (default: empty).</p></dd>
+
+
+<dt id="arg-n-samples">n_samples<a class="anchor" aria-label="anchor" href="#arg-n-samples"></a></dt>
+<dd><p>Optional integer sample count used when <code>feature_types</code> is
+<code>"auto"</code> or <code>"auto_3.3"</code>.</p></dd>
+
+
+<dt id="arg-java-compat">java_compat<a class="anchor" aria-label="anchor" href="#arg-java-compat"></a></dt>
+<dd><p>Logical: if <code>TRUE</code>, use Classic Java Maxent 3.4.4 post-operation
+quadratic/product scaling, unique midpoint thresholds (when <code>n_thresholds</code> is
+omitted), and 49 hinge knots (when <code>n_hinges</code> is omitted).</p></dd>
 
 </dl></div>
     <div class="section level2">

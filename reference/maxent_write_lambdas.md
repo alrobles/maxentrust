@@ -6,7 +6,11 @@ original Java Maxent `.lambdas` file format (17 significant digits).
 ## Usage
 
 ``` r
-maxent_write_lambdas(fs_ptr, filename)
+maxent_write_lambdas(
+  fs_ptr,
+  filename,
+  format = getOption("maxentrust.lambdas_format", "maxentcpp")
+)
 ```
 
 ## Arguments
@@ -18,6 +22,11 @@ maxent_write_lambdas(fs_ptr, filename)
 - filename:
 
   Character: path to the output file.
+
+- format:
+
+  Character: `".lambdas"` output format, either `"maxentcpp"` (default)
+  or `"java"` (Classic Java Maxent 3.4.4 syntax).
 
 ## Value
 

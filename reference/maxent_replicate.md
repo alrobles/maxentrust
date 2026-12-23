@@ -101,6 +101,6 @@ reps <- maxent_replicate(
 )
 reps$summary
 #>   statistic train_gain
-#> 1      mean 2.64025923
-#> 2        sd 0.03125318
+#> 1      mean 0.76045957
+#> 2        sd 0.03193001
 ```

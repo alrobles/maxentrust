@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">maxentrust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,6 +36,19 @@
       <small>Source: <a href="https://github.com/alrobles/maxentrust/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.0" id="maxentrust-050">maxentrust 0.5.0<a class="anchor" aria-label="anchor" href="#maxentrust-050"></a></h2>
+<ul><li>
+<strong>Classic Java MaxEnt 3.4.4 Parity (<code>java_compat.rs</code>)</strong>:
+<ul><li>Added <code>reg_schedule = c("uniform", "java")</code> to <code><a href="../reference/maxent_sequential_fit.html">maxent_sequential_fit()</a></code> matching Phillips &amp; Dudik (2008) per-class regularization multipliers.</li>
+<li>Added <code>types = "auto"</code> (Java 3.4+ sample-size thresholds) and <code>types = "auto_3.3"</code> feature-class selection in <code><a href="../reference/maxent_generate_features.html">maxent_generate_features()</a></code>.</li>
+<li>Added post-op <code>QuadraticJava</code> / <code>ProductJava</code> evaluation (<code>java_compat.rs</code>), Java <code>.lambdas</code> format I/O (<code><a href="../reference/maxent_write_lambdas.html">maxent_write_lambdas()</a></code> / <code><a href="../reference/maxent_read_lambdas.html">maxent_read_lambdas()</a></code>), and golden Java 3.4.4 trajectory parity tests (<code>test-java-classic-parity.R</code>).</li>
+</ul></li>
+<li>
+<strong>Core Kernels for Downstream <code>xmaxentrust</code></strong>:
+<ul><li>Added warm-start support (<code>Sequential::set_warm_start(true)</code>), selective active-column <code>eval_loss_and_grad</code>, single-column <code>centered_cov_column</code> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">O(N)</annotation></semantics></math> per pivot), and <code>centered_variance_diag</code>.</li>
+</ul></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.0" id="maxentrust-040">maxentrust 0.4.0<a class="anchor" aria-label="anchor" href="#maxentrust-040"></a></h2>
 <ul><li>

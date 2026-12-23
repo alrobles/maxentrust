@@ -8,7 +8,11 @@ equally across their two source variables). Results sum to 100 percent
 ## Usage
 
 ``` r
-maxent_percent_contribution(model, feature_names)
+maxent_percent_contribution(
+  model,
+  feature_names,
+  method = getOption("maxentrust.contrib_method", "java")
+)
 ```
 
 ## Arguments
@@ -20,6 +24,11 @@ maxent_percent_contribution(model, feature_names)
 - feature_names:
 
   Character vector of base variable names.
+
+- method:
+
+  Character: `"java"` (default, accumulated training gain delta) or
+  `"lambda"` (normalized absolute lambda magnitudes).
 
 ## Value
 
@@ -52,14 +61,20 @@ maxent_fit(fs, max_iter = 20L)
 #> [1] FALSE
 #> 
 #> $lambdas
-#> [1]  2.7567080 -0.7311878
+#> [1]  1.654495 -1.833400
 #> 
 #> $trajectory
 #> [1] iteration loss      entropy   lambda_0  lambda_1 
 #> <0 rows> (or 0-length row.names)
 #> 
+#> $gain
+#> [1] 0.4892538
+#> 
+#> $unregularized_gain
+#> [1] 0.740971
+#> 
 maxent_percent_contribution(fs, c("temp", "precip"))
 #>     name contribution
-#> 1   temp     79.03642
-#> 2 precip     20.96358
+#> 1   temp     46.72572
+#> 2 precip     53.27428
 ```

@@ -18,7 +18,8 @@ maxent_sequential_fit(
   min_deviation = 0.001,
   parallel_update_frequency = 10L,
   disable_convergence_test = FALSE,
-  trajectory_iterations = integer(0)
+  trajectory_iterations = integer(0),
+  reg_schedule = getOption("maxentrust.reg_schedule", "uniform")
 )
 ```
 
@@ -61,6 +62,11 @@ maxent_sequential_fit(
 
   Integer vector of 1-based iteration indices at which to capture
   `(loss, entropy, lambdas)` snapshots. May be empty.
+
+- reg_schedule:
+
+  Character: regularization schedule, `"uniform"` (default) or `"java"`
+  (Phillips & Dudik 2008 Table I sample-size-dependent schedule).
 
 ## Value
 

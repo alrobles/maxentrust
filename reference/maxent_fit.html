@@ -9,7 +9,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">maxentrust</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,8 @@
 <span>  max_iter <span class="op">=</span> <span class="fl">500L</span>,</span>
 <span>  convergence <span class="op">=</span> <span class="fl">1e-05</span>,</span>
 <span>  beta_multiplier <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  min_deviation <span class="op">=</span> <span class="fl">0.001</span></span>
+<span>  min_deviation <span class="op">=</span> <span class="fl">0.001</span>,</span>
+<span>  reg_schedule <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"maxentrust.reg_schedule"</span>, <span class="st">"uniform"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -79,6 +80,11 @@ loss improvement is below this value (default <code>1e-5</code>).</p></dd>
 <dt id="arg-min-deviation">min_deviation<a class="anchor" aria-label="anchor" href="#arg-min-deviation"></a></dt>
 <dd><p>Minimum sample deviation floor used in regularization
 (default <code>0.001</code>).</p></dd>
+
+
+<dt id="arg-reg-schedule">reg_schedule<a class="anchor" aria-label="anchor" href="#arg-reg-schedule"></a></dt>
+<dd><p>Character: regularization schedule, <code>"uniform"</code> (default)
+or <code>"java"</code> (Phillips &amp; Dudik 2008 Table I sample-size-dependent schedule).</p></dd>
 
 </dl></div>
     <div class="section level2">
